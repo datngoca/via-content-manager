@@ -157,3 +157,31 @@ Chạy bộ test tự động:
 ```bash
 pytest -v
 ```
+
+---
+
+## 5. Tự động hóa CI/CD (GitHub Actions -> GHCR -> VPS)
+
+Dự án đã tích hợp sẵn 2 workflow trong `.github/workflows/`:
+
+1. **CI (`.github/workflows/ci.yml`):** Tự động chạy `pytest`, kiểm tra cú pháp Python, build Docker image và smoke-test endpoint `/health` trên mỗi lần push hoặc Pull Request.
+2. **CD (`.github/workflows/deploy.yml`):** Khi push lên nhánh `main`:
+   - Chạy `pytest` làm cổng kiểm duyệt.
+   - Build Docker image trên GitHub runner và đẩy lên **GitHub Container Registry (`ghcr.io/<user>/via-content-manager:latest`)** — giúp VPS 1–2GB RAM không cần build nặng tại chỗ.
+   - Tự động SSH vào VPS, kéo image mới nhất, khởi động lại container và dọn image cũ (`docker image prune -f`).
+
+### Cấu hình Secrets trên GitHub để bật Auto-Deploy VPS
+
+Vào **GitHub Repo -> Settings -> Secrets and variables -> Actions -> New repository secret** và thêm:
+
+| Secret | Bắt buộc | Mô tả |
+|---|---|---|
+| `VPS_HOST` | Có | IP công khai hoặc domain của VPS Ubuntu |
+| `VPS_USER` | Có | Tài khoản SSH (vd: `ubuntu` hoặc `root`) |
+| `VPS_SSH_KEY` | Có | Private SSH key (tạo bằng `ssh-keygen -t ed25519` và thêm `.pub` vào `~/.ssh/authorized_keys` trên VPS) |
+| `VPS_PORT` | Không | Cổng SSH (mặc định `22`) |
+| `VPS_APP_DIR` | Không | Thư mục dự án trên VPS (mặc định `$HOME/via-content-manager`) |
+| `VPS_ENABLE_HTTPS` | Không | Đặt `true` nếu chạy kèm Caddy reverse proxy (`--profile https`) |
+
+> Nếu chưa thêm `VPS_HOST`, bước `deploy-vps` sẽ tự động bỏ qua (không báo lỗi đỏ), còn bước Test + Build & Push image lên GHCR vẫn chạy bình thường.
+

@@ -1,5 +1,6 @@
 services:
   app:
+    image: ${APP_IMAGE:-viaops-manager:local}
     build: .
     container_name: viaops-manager
     restart: unless-stopped
