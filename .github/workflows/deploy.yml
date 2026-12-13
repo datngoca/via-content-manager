@@ -89,16 +89,18 @@ jobs:
     permissions:
       contents: read
       packages: read
+    env:
+      HAS_VPS_HOST: ${{ secrets.VPS_HOST != '' }}
 
     steps:
       - name: Skip notice when VPS_HOST is not configured
-        if: ${{ secrets.VPS_HOST == '' }}
+        if: ${{ env.HAS_VPS_HOST != 'true' }}
         run: |
           echo "VPS_HOST secret is not configured yet. Skipping SSH deployment."
           echo "Configure VPS_HOST, VPS_USER, VPS_SSH_KEY in GitHub Repo Settings -> Secrets -> Actions."
 
       - name: Deploy via SSH
-        if: ${{ secrets.VPS_HOST != '' }}
+        if: ${{ env.HAS_VPS_HOST == 'true' }}
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.VPS_HOST }}
