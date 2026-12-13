@@ -1,6 +1,6 @@
 <tr id="content-row-{{ item.id }}" class="hover:bg-slate-50/80 transition-colors">
   <td class="px-3 py-2.5 font-mono-tech text-xs text-slate-500">#{{ item.id }}</td>
-  <td class="px-3 py-2.5 text-xs">
+  <td class="px-3 py-2.5 text-xs whitespace-nowrap">
     <span class="inline-flex rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">{{ item.group_name }}</span>
   </td>
   <td class="max-w-xs px-3 py-2.5">
@@ -8,7 +8,7 @@
   </td>
   <td class="px-3 py-2.5">
     <div class="flex flex-col gap-0.5">
-      <a href="{{ item.video_url }}" target="_blank" rel="noopener" class="max-w-[180px] truncate text-xs text-blue-600 hover:underline" title="{{ item.video_url }}">
+      <a href="{{ item.video_url }}" target="_blank" rel="noopener" class="max-w-[165px] truncate text-xs text-blue-600 hover:underline" title="{{ item.video_url }}">
         {{ item.video_url }}
       </a>
       {% if item.video_id %}
@@ -16,15 +16,40 @@
       {% endif %}
     </div>
   </td>
-  <td class="px-3 py-2.5 text-xs">
-    {% if item.product_links_list %}
-    <span class="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono-tech text-[11px] text-slate-700" title="{{ item.product_links }}">
-      {{ item.product_links_list | length }} comment
-    </span>
+  <!-- Product Links: Display actual product names + clickable links -->
+  <td class="max-w-[240px] px-3 py-2.5 text-xs">
+    {% if item.product_items %}
+    <div class="space-y-1">
+      {% for prod in item.product_items[:2] %}
+      <div class="flex items-start gap-1.5">
+        <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></span>
+        <div class="min-w-0">
+          {% if prod.url %}
+          <a
+            href="{{ prod.url }}"
+            target="_blank"
+            rel="noopener"
+            class="line-clamp-1 font-medium text-slate-800 hover:text-blue-600 hover:underline"
+            title="{{ prod.raw }}"
+          >{{ prod.label }}</a>
+          <div class="truncate font-mono-tech text-[10px] text-blue-600">{{ prod.url }}</div>
+          {% else %}
+          <div class="line-clamp-1 text-slate-700" title="{{ prod.raw }}">{{ prod.label }}</div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+      {% if item.product_items | length > 2 %}
+      <span class="inline-flex rounded bg-slate-100 px-1.5 py-0.5 font-mono-tech text-[10px] font-medium text-slate-600" title="{{ item.product_links }}">
+        +{{ (item.product_items | length) - 2 }} sản phẩm khác
+      </span>
+      {% endif %}
+    </div>
     {% else %}
     <span class="text-slate-400">—</span>
     {% endif %}
   </td>
+  <!-- Status & Publish Summary -->
   <td class="px-3 py-2.5">
     {% if item.status == 'scheduled' %}
     <span class="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
@@ -47,25 +72,64 @@
     <div class="mt-1 max-w-[160px] truncate text-[11px] text-slate-600" title="{{ item.status_detail }}">{{ item.status_detail }}</div>
     {% endif %}
   </td>
-  <td class="px-3 py-2.5 font-mono-tech text-[11px] text-slate-500 whitespace-nowrap">
-    {% if item.posted_at %}
-    <div>Đăng: {{ item.posted_at[:16].replace('T', ' ') }}</div>
-    {% elif item.scheduled_at %}
-    <div>Hẹn: {{ item.scheduled_at[:16].replace('T', ' ') }}</div>
+  <!-- Schedule / Time with Inline Quick Picker -->
+  <td class="px-3 py-2.5 font-mono-tech text-[11px] text-slate-600 whitespace-nowrap" x-data="{ editingSched: false }">
+    {% if item.status in ('scheduled', 'error') %}
+    <div x-show="!editingSched" class="flex items-center gap-1.5">
+      {% if item.scheduled_at %}
+      <span class="font-medium text-blue-700" title="Lịch đăng (GMT+7)">{{ item.scheduled_at | fmt_local_dt }}</span>
+      {% else %}
+      <span class="text-slate-400">Đăng theo hàng đợi</span>
+      {% endif %}
+      <button
+        type="button"
+        @click="editingSched = true"
+        class="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-sans font-medium text-slate-600 hover:border-blue-400 hover:text-blue-600 cursor-pointer"
+        title="Đặt hoặc sửa lịch đăng"
+      >Đặt lịch</button>
+    </div>
+    <form
+      x-show="editingSched"
+      x-cloak
+      hx-post="/contents/{{ item.id }}/schedule"
+      hx-target="#content-row-{{ item.id }}"
+      hx-swap="outerHTML"
+      class="flex items-center gap-1"
+    >
+      <input
+        type="datetime-local"
+        name="scheduled_at"
+        value="{{ item.scheduled_at | to_local_input_dt }}"
+        class="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] focus:border-blue-600 focus:outline-none"
+      />
+      <button type="submit" class="rounded bg-blue-600 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-white hover:bg-blue-700 cursor-pointer">Lưu</button>
+      <button type="button" @click="editingSched = false" class="rounded border border-slate-200 px-1.5 py-0.5 font-sans text-[10px] text-slate-600 hover:bg-slate-100 cursor-pointer">Hủy</button>
+    </form>
+    {% elif item.posted_at %}
+    <div class="text-emerald-700" title="Thời điểm đăng (GMT+7)">Đăng: {{ item.posted_at | fmt_local_dt }}</div>
     {% else %}
-    <div>Tạo: {{ item.created_at[:16].replace('T', ' ') }}</div>
+    <div class="text-slate-400">Tạo: {{ item.created_at | fmt_local_dt }}</div>
     {% endif %}
   </td>
+  <!-- Actions + Per-row Success/Total Publish Log Badge -->
   <td class="px-3 py-2.5 text-right whitespace-nowrap">
-    <div class="inline-flex items-center gap-2">
+    <div class="inline-flex items-center gap-1.5">
+      {% set total_l = item.total_logs or 0 %}
+      {% set ok_l = item.success_logs or 0 %}
+      {% set fail_l = item.failed_logs or 0 %}
       <button
         type="button"
         hx-get="/contents/{{ item.id }}/logs"
         hx-target="#logs-modal-body"
         @click="logsModal = true"
-        class="rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+        class="inline-flex items-center gap-1 rounded border px-2 py-1 font-mono-tech text-[11px] font-semibold transition-colors cursor-pointer {% if total_l == 0 %}border-slate-200 bg-white text-slate-500 hover:bg-slate-50{% elif fail_l == 0 %}border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100{% elif ok_l > 0 %}border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100{% else %}border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100{% endif %}"
+        title="Xem chi tiết log đăng lên từng Fanpage"
       >
-        Logs ({{ item.total_logs or 0 }})
+        {% if total_l > 0 %}
+          <span>{{ ok_l }}/{{ total_l }} Page</span>
+        {% else %}
+          <span class="font-sans font-medium">Logs (0)</span>
+        {% endif %}
       </button>
       {% if item.status != 'scheduled' %}
       <button
@@ -81,7 +145,7 @@
       {% endif %}
       <button
         type="button"
-        @click="openEdit({{ item | tojson | forceescape }})"
+        @click="openEdit({{ item | tojson | forceescape }}, '{{ item.scheduled_at | to_local_input_dt }}')"
         class="text-xs font-medium text-slate-700 hover:text-blue-600 cursor-pointer"
       >Sửa</button>
       <form method="post" action="/contents/{{ item.id }}/delete" onsubmit="return confirm('Xóa bài viết #{{ item.id }}?')" class="inline">

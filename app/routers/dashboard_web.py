@@ -17,7 +17,12 @@ from app.repositories.contents import ContentRepository
 from app.repositories.groups import GroupRepository
 from app.repositories.pages import PageRepository
 from app.repositories.vias import ViaRepository
-from app.utils import parse_bulk_contents_tsv, parse_bulk_pages_text, parse_content_csv
+from app.utils import (
+    local_dt_to_utc_iso,
+    parse_bulk_contents_tsv,
+    parse_bulk_pages_text,
+    parse_content_csv,
+)
 
 router = APIRouter(dependencies=[Depends(require_admin_redirect)], tags=["admin-ui"])
 
@@ -419,6 +424,7 @@ def contents_page(
     group_id: str = Query(""),
     status: str = Query(""),
     q: str = Query(""),
+    sort: str = Query("newest"),
 ):
     db = request.app.state.db
     group_repo = GroupRepository(db)
@@ -430,6 +436,7 @@ def contents_page(
         group_id=group_id_int,
         status=status or None,
         search=q or None,
+        sort=sort,
     )
 
     return request.app.state.templates.TemplateResponse(
@@ -441,9 +448,11 @@ def contents_page(
             groups=groups,
             contents=contents,
             content_stats=content_repo.stats(request.app.state.settings.timezone_offset_hours),
+            summary=content_repo.group_publish_summary(group_id_int),
             filter_group_id=group_id,
             filter_status=status,
             filter_q=q,
+            filter_sort=sort,
         ),
     )
 
@@ -459,6 +468,7 @@ def contents_create(
     scheduled_at: str = Form(""),
 ):
     repo = ContentRepository(request.app.state.db)
+    tz_offset = request.app.state.settings.timezone_offset_hours
     if not video_url.strip():
         return _redirect_with_flash(f"/contents?group_id={group_id}", "Video URL không được để trống.", "error")
     repo.create(
@@ -467,7 +477,7 @@ def contents_create(
         video_url=video_url,
         product_links=product_links,
         status=status,
-        scheduled_at=scheduled_at or None,
+        scheduled_at=local_dt_to_utc_iso(scheduled_at, tz_offset),
     )
     return _redirect_with_flash(f"/contents?group_id={group_id}", "Đã thêm bài viết vào Content Plan.")
 
@@ -484,6 +494,7 @@ def contents_update(
     scheduled_at: str = Form(""),
 ):
     repo = ContentRepository(request.app.state.db)
+    tz_offset = request.app.state.settings.timezone_offset_hours
     updated = repo.update(
         content_id=content_id,
         group_id=group_id,
@@ -491,11 +502,30 @@ def contents_update(
         video_url=video_url,
         product_links=product_links,
         status=status,
-        scheduled_at=scheduled_at or None,
+        scheduled_at=local_dt_to_utc_iso(scheduled_at, tz_offset),
     )
     if not updated:
         return _redirect_with_flash("/contents", "Không tìm thấy bài viết.", "error")
     return _redirect_with_flash(f"/contents?group_id={group_id}", f"Đã cập nhật bài #{content_id}.")
+
+
+@router.post("/contents/{content_id}/schedule", response_class=HTMLResponse)
+def contents_update_schedule(
+    request: Request,
+    content_id: int,
+    scheduled_at: str = Form(""),
+):
+    repo = ContentRepository(request.app.state.db)
+    tz_offset = request.app.state.settings.timezone_offset_hours
+    utc_val = local_dt_to_utc_iso(scheduled_at, tz_offset)
+    updated = repo.update_schedule(content_id, utc_val)
+    if request.headers.get("HX-Request") == "true" and updated:
+        return request.app.state.templates.TemplateResponse(
+            request=request,
+            name="partials/content_row.html",
+            context={"item": updated},
+        )
+    return _redirect_with_flash("/contents", f"Đã cập nhật lịch đăng bài #{content_id}.")
 
 
 @router.post("/contents/bulk-paste")
@@ -504,6 +534,8 @@ def contents_bulk_paste(
     group_id: int = Form(...),
     raw_text: str = Form(...),
     default_status: str = Form("scheduled"),
+    schedule_start: str = Form(""),
+    interval_hours: str = Form("3"),
 ):
     rows = parse_bulk_contents_tsv(raw_text, default_status=default_status)
     if not rows:
@@ -512,11 +544,24 @@ def contents_bulk_paste(
             "Không đọc được dòng hợp lệ nào. Định dạng chuẩn khi dán từ Excel/Sheet: Content <TAB> URL <TAB> Link sp.",
             "error",
         )
+    tz_offset = request.app.state.settings.timezone_offset_hours
+    start_utc = local_dt_to_utc_iso(schedule_start, tz_offset)
+    try:
+        interval_val = max(0.0, float(interval_hours or 0))
+    except ValueError:
+        interval_val = 0.0
+
     repo = ContentRepository(request.app.state.db)
-    count = repo.bulk_insert_csv(group_id=group_id, rows=rows)
+    count = repo.bulk_insert_csv(
+        group_id=group_id,
+        rows=rows,
+        start_at_utc=start_utc,
+        interval_hours=interval_val,
+    )
+    sched_note = f" (đã tự động xếp lịch cách nhau {interval_val:g}h)" if start_utc else ""
     return _redirect_with_flash(
         f"/contents?group_id={group_id}",
-        f"Đã dán và thêm thành công {count} bài viết vào Content Plan.",
+        f"Đã dán và thêm thành công {count} bài viết vào Content Plan{sched_note}.",
     )
 
 

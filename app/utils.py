@@ -66,6 +66,74 @@ def split_product_links(raw_links: str) -> list[str]:
     return [part.strip() for part in raw_links.split("|") if part.strip()]
 
 
+URL_REGEX = re.compile(r"(https?://[^\s<>\"']+)")
+
+
+def parse_product_items(raw_links: str) -> list[dict[str, str]]:
+    """
+    Parse pipe-separated product links into structured {label, url, raw} items
+    so the UI can display clean product names and clickable links.
+    """
+    items: list[dict[str, str]] = []
+    for part in split_product_links(raw_links):
+        m = URL_REGEX.search(part)
+        url = m.group(1).rstrip(".,);]") if m else ""
+        label = URL_REGEX.sub("", part).strip(" :-–—|✨👇🔗👉\t\n")
+        # Trim common verbose prefix/suffix so product name stands out
+        label = re.sub(r"^(?:Black Friday Deal:\s*)?(?:Here'?s\s+the\s+)", "", label, flags=re.I)
+        label = re.sub(r"\s+you asked for[!.\s✨👇🔗]*$", "", label, flags=re.I).strip(" :-–—")
+        if not label and url:
+            parsed = urlparse(url)
+            label = parsed.netloc + parsed.path
+        items.append({"label": label or part, "url": url, "raw": part})
+    return items
+
+
+def local_dt_to_utc_iso(raw_dt: str | None, tz_offset_hours: int = 7) -> str | None:
+    """Convert local datetime-local string ('YYYY-MM-DDTHH:MM') or ISO string to UTC ISO."""
+    if not raw_dt or not raw_dt.strip():
+        return None
+    s = raw_dt.strip()
+    if s.endswith("Z"):
+        return s
+    tz = timezone(timedelta(hours=tz_offset_hours))
+    for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            dt_local = datetime.strptime(s, fmt).replace(tzinfo=tz)
+            return dt_local.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            continue
+    return s
+
+
+def _parse_utc_iso(raw_iso: str | None) -> datetime | None:
+    if not raw_iso or not raw_iso.strip():
+        return None
+    s = raw_iso.strip()
+    for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S"):
+        try:
+            return datetime.strptime(s, fmt).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    return None
+
+
+def utc_iso_to_local_display(raw_iso: str | None, tz_offset_hours: int = 7) -> str:
+    dt = _parse_utc_iso(raw_iso)
+    if not dt:
+        return raw_iso or ""
+    tz = timezone(timedelta(hours=tz_offset_hours))
+    return dt.astimezone(tz).strftime("%d/%m/%Y %H:%M")
+
+
+def utc_iso_to_local_input(raw_iso: str | None, tz_offset_hours: int = 7) -> str:
+    dt = _parse_utc_iso(raw_iso)
+    if not dt:
+        return ""
+    tz = timezone(timedelta(hours=tz_offset_hours))
+    return dt.astimezone(tz).strftime("%Y-%m-%dT%H:%M")
+
+
 def mask_proxy(proxy: str) -> str:
     """Mask password in host:port:user:pass for safe UI display."""
     if not proxy:

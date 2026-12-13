@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from app.config import Settings, get_settings
 from app.database import Database
 from app.routers import auth_web, dashboard_web, n8n_api
-from app.utils import mask_proxy
+from app.utils import mask_proxy, utc_iso_to_local_display, utc_iso_to_local_input
 
 APP_DIR = Path(__file__).resolve().parent
 
@@ -40,6 +40,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
     templates.env.filters["mask_proxy"] = mask_proxy
+    templates.env.filters["fmt_local_dt"] = lambda val: utc_iso_to_local_display(val, cfg.timezone_offset_hours)
+    templates.env.filters["to_local_input_dt"] = lambda val: utc_iso_to_local_input(val, cfg.timezone_offset_hours)
     app.state.templates = templates
 
     app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")

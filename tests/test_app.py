@@ -11,9 +11,12 @@ from app.config import Settings
 from app.main import create_app
 from app.utils import (
     extract_tiktok_video_id,
+    local_dt_to_utc_iso,
     parse_bulk_contents_tsv,
     parse_bulk_pages_text,
+    parse_product_items,
     split_product_links,
+    utc_iso_to_local_display,
 )
 
 
@@ -60,6 +63,16 @@ def test_utils_helpers():
     ]
     parsed = parse_bulk_pages_text("Page Name\tPage ID\nCozy Home\t10001\nPet World\t10002\n")
     assert parsed == [("Cozy Home", "10001"), ("Pet World", "10002")]
+
+    prods = parse_product_items(
+        "Here's the Clear Zippered Chenille Letter Travel Makeup Pouch Bag you asked for! ✨👇: https://geni.us/k0UE25M"
+    )
+    assert len(prods) == 1
+    assert prods[0]["label"] == "Clear Zippered Chenille Letter Travel Makeup Pouch Bag"
+    assert prods[0]["url"] == "https://geni.us/k0UE25M"
+
+    assert local_dt_to_utc_iso("2026-12-14T15:00", tz_offset_hours=7) == "2026-12-14T08:00:00Z"
+    assert utc_iso_to_local_display("2026-12-14T08:00:00Z", tz_offset_hours=7) == "14/12/2026 15:00"
 
 
 def test_health_and_auth_guards(client: TestClient):
@@ -255,10 +268,28 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
 
     bp = client.post(
         "/contents/bulk-paste",
-        data={"group_id": "1", "raw_text": tsv_sample, "default_status": "scheduled"},
+        data={
+            "group_id": "1",
+            "raw_text": tsv_sample,
+            "default_status": "scheduled",
+            "schedule_start": "2026-12-14T09:00",
+            "interval_hours": "3",
+        },
         follow_redirects=False,
     )
     assert bp.status_code == 303
-    contents_html = client.get("/contents?group_id=1")
+    contents_html = client.get("/contents?group_id=1&sort=queue")
     assert "7706724769898499341" in contents_html.text
     assert "7704879439083064590" in contents_html.text
+    assert "14/12/2026 09:00" in contents_html.text
+    assert "14/12/2026 12:00" in contents_html.text
+    assert "1/2 Page" in contents_html.text
+
+    # Inline schedule update via HTMX
+    sched_res = client.post(
+        "/contents/3/schedule",
+        data={"scheduled_at": "2026-12-15T20:30"},
+        headers={"HX-Request": "true"},
+    )
+    assert sched_res.status_code == 200
+    assert "15/12/2026 20:30" in sched_res.text

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from app.database import Database
 from app.utils import (
     extract_tiktok_video_id,
+    parse_product_items,
     split_product_links,
     today_utc_bounds,
     utc_now_iso,
@@ -24,6 +26,7 @@ class ContentRepository:
         group_id: Optional[int] = None,
         status: Optional[str] = None,
         search: Optional[str] = None,
+        sort: str = "newest",
         limit: int = 200,
     ) -> list[dict[str, Any]]:
         query = """
@@ -47,15 +50,38 @@ class ContentRepository:
             params.append(status)
         if search:
             like = f"%{search.strip()}%"
-            query += " AND (c.caption LIKE ? OR c.video_url LIKE ? OR c.video_id LIKE ? OR c.status_detail LIKE ?)"
-            params.extend([like, like, like, like])
-        query += " ORDER BY c.id DESC LIMIT ?"
+            query += " AND (c.caption LIKE ? OR c.video_url LIKE ? OR c.video_id LIKE ? OR c.product_links LIKE ? OR c.status_detail LIKE ?)"
+            params.extend([like, like, like, like, like])
+
+        order_clauses = {
+            "newest": "c.id DESC",
+            "queue": (
+                "CASE c.status WHEN 'scheduled' THEN 0 WHEN 'processing' THEN 1 WHEN 'error' THEN 2 ELSE 3 END ASC, "
+                "CASE WHEN c.scheduled_at IS NULL OR c.scheduled_at = '' THEN 1 ELSE 0 END ASC, "
+                "c.scheduled_at ASC, c.id ASC"
+            ),
+            "scheduled_asc": (
+                "CASE WHEN c.scheduled_at IS NULL OR c.scheduled_at = '' THEN 1 ELSE 0 END ASC, "
+                "c.scheduled_at ASC, c.id ASC"
+            ),
+            "scheduled_desc": (
+                "CASE WHEN c.scheduled_at IS NULL OR c.scheduled_at = '' THEN 1 ELSE 0 END ASC, "
+                "c.scheduled_at DESC, c.id DESC"
+            ),
+            "posted_desc": (
+                "CASE WHEN c.posted_at IS NULL OR c.posted_at = '' THEN 1 ELSE 0 END ASC, "
+                "c.posted_at DESC, c.id DESC"
+            ),
+        }
+        order_by = order_clauses.get(sort, order_clauses["newest"])
+        query += f" ORDER BY {order_by} LIMIT ?"
         params.append(limit)
 
         with self.db.connect() as conn:
             rows = [dict(r) for r in conn.execute(query, params).fetchall()]
             for row in rows:
                 row["product_links_list"] = split_product_links(row.get("product_links", ""))
+                row["product_items"] = parse_product_items(row.get("product_links", ""))
             return rows
 
     def get_by_id(self, content_id: int) -> Optional[dict[str, Any]]:
@@ -79,6 +105,7 @@ class ContentRepository:
                 return None
             data = dict(row)
             data["product_links_list"] = split_product_links(data.get("product_links", ""))
+            data["product_items"] = parse_product_items(data.get("product_links", ""))
             return data
 
     def create(
@@ -169,12 +196,39 @@ class ContentRepository:
                 return None
         return self.get_by_id(content_id)
 
-    def bulk_insert_csv(self, group_id: int, rows: list[dict[str, str]]) -> int:
+    def update_schedule(self, content_id: int, scheduled_at: Optional[str]) -> Optional[dict[str, Any]]:
+        sched = scheduled_at.strip() if scheduled_at and scheduled_at.strip() else None
+        with self.db.transaction() as conn:
+            cur = conn.execute(
+                "UPDATE contents SET scheduled_at = ? WHERE id = ?",
+                (sched, content_id),
+            )
+            if cur.rowcount == 0:
+                return None
+        return self.get_by_id(content_id)
+
+    def bulk_insert_csv(
+        self,
+        group_id: int,
+        rows: list[dict[str, str]],
+        start_at_utc: Optional[str] = None,
+        interval_hours: float = 0.0,
+    ) -> int:
         now = utc_now_iso()
         inserted = 0
+        start_dt: Optional[datetime] = None
+        if start_at_utc:
+            try:
+                start_dt = datetime.strptime(start_at_utc, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            except ValueError:
+                start_dt = None
+
         with self.db.transaction() as conn:
-            for row in rows:
+            for idx, row in enumerate(rows):
                 sched = row.get("scheduled_at") or None
+                if not sched and start_dt is not None:
+                    slot = start_dt + timedelta(hours=interval_hours * idx)
+                    sched = slot.strftime("%Y-%m-%dT%H:%M:%SZ")
                 conn.execute(
                     """
                     INSERT INTO contents (
@@ -196,6 +250,46 @@ class ContentRepository:
                 )
                 inserted += 1
         return inserted
+
+    def group_publish_summary(self, group_id: Optional[int] = None) -> dict[str, Any]:
+        """Return content counts and publish_logs success/fail stats (overall or for a specific group)."""
+        where_c = "WHERE group_id = ?" if group_id is not None else ""
+        where_pl = "WHERE c.group_id = ?" if group_id is not None else ""
+        params = (group_id,) if group_id is not None else ()
+
+        with self.db.connect() as conn:
+            c_row = conn.execute(
+                f"""
+                SELECT
+                    COUNT(*) AS total,
+                    COALESCE(SUM(CASE WHEN status = 'scheduled' THEN 1 ELSE 0 END), 0) AS scheduled,
+                    COALESCE(SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END), 0) AS processing,
+                    COALESCE(SUM(CASE WHEN status = 'posted' THEN 1 ELSE 0 END), 0) AS posted,
+                    COALESCE(SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END), 0) AS error
+                FROM contents
+                {where_c}
+                """,
+                params,
+            ).fetchone()
+
+            pl_row = conn.execute(
+                f"""
+                SELECT
+                    COUNT(*) AS total_logs,
+                    COALESCE(SUM(CASE WHEN pl.status = 'success' THEN 1 ELSE 0 END), 0) AS success_logs,
+                    COALESCE(SUM(CASE WHEN pl.status = 'failed' THEN 1 ELSE 0 END), 0) AS failed_logs
+                FROM publish_logs pl
+                JOIN contents c ON c.id = pl.content_id
+                {where_pl}
+                """,
+                params,
+            ).fetchone()
+
+        summary = dict(c_row) if c_row else {"total": 0, "scheduled": 0, "processing": 0, "posted": 0, "error": 0}
+        logs = dict(pl_row) if pl_row else {"total_logs": 0, "success_logs": 0, "failed_logs": 0}
+        total_logs = logs["total_logs"] or 0
+        success_rate = round((logs["success_logs"] / total_logs) * 100, 1) if total_logs > 0 else 0.0
+        return {**summary, **logs, "success_rate": success_rate}
 
     def delete(self, content_id: int) -> bool:
         with self.db.transaction() as conn:
