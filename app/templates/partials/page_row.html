@@ -1,0 +1,74 @@
+<tr id="page-row-{{ page.id }}" class="hover:bg-slate-50/80 transition-colors">
+  <td class="px-4 py-2.5">
+    <div class="font-medium text-slate-900">{{ page.page_name }}</div>
+    {% if page.notes %}
+    <div class="max-w-xs truncate text-xs text-slate-500" title="{{ page.notes }}">{{ page.notes }}</div>
+    {% endif %}
+  </td>
+  <td class="px-4 py-2.5 font-mono-tech text-xs text-slate-700">
+    <button type="button" @click="copyText('{{ page.page_id }}', 'Đã copy Page ID')" class="hover:text-blue-600 cursor-pointer" title="Click để copy Page ID">
+      {{ page.page_id }}
+    </button>
+  </td>
+  <td class="px-4 py-2.5 text-xs">
+    {% if page.group_name %}
+    <span class="inline-flex rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">{{ page.group_name }}</span>
+    {% else %}
+    <span class="text-slate-400">Chưa gán</span>
+    {% endif %}
+  </td>
+  <td class="px-4 py-2.5">
+    <!-- 1-click Transfer Page to another Via -->
+    <select
+      name="via_id"
+      hx-post="/pages/{{ page.id }}/transfer-via"
+      hx-target="#page-row-{{ page.id }}"
+      hx-swap="outerHTML"
+      aria-label="Chuyển Via cho {{ page.page_name }}"
+      class="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 focus:border-blue-600 focus:outline-none cursor-pointer"
+    >
+      <option value="">-- Chưa gán Via --</option>
+      {% for v in vias %}
+      <option value="{{ v.id }}" {{ 'selected' if page.via_id == v.id }}>
+        {{ v.name }}{{ ' [CP]' if v.status == 'checkpoint' else '' }}
+      </option>
+      {% endfor %}
+    </select>
+  </td>
+  <td class="px-4 py-2.5">
+    {% if page.status == 'active' %}
+    <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+      <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Active
+    </span>
+    {% elif page.status == 'paused' %}
+    <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+      <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span> Paused
+    </span>
+    {% else %}
+    <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700">
+      <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span> Die
+    </span>
+    {% endif %}
+  </td>
+  <td class="px-4 py-2.5 text-right">
+    <div class="inline-flex items-center gap-2">
+      <button
+        type="button"
+        hx-post="/pages/{{ page.id }}/toggle"
+        hx-target="#page-row-{{ page.id }}"
+        hx-swap="outerHTML"
+        class="rounded border px-2 py-1 text-xs font-medium transition-colors cursor-pointer {{ 'border-amber-200 text-amber-700 hover:bg-amber-50' if page.status == 'active' else 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' }}"
+      >
+        {{ 'Tạm dừng' if page.status == 'active' else 'Bật chạy' }}
+      </button>
+      <button
+        type="button"
+        @click="openEdit({{ page | tojson | forceescape }})"
+        class="text-xs font-medium text-slate-700 hover:text-blue-600 cursor-pointer"
+      >Sửa</button>
+      <form method="post" action="/pages/{{ page.id }}/delete" onsubmit="return confirm('Xóa Page {{ page.page_name }}?')" class="inline">
+        <button type="submit" class="text-xs font-medium text-rose-600 hover:underline cursor-pointer">Xóa</button>
+      </form>
+    </div>
+  </td>
+</tr>

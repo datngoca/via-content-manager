@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Tổng quan{% endblock %}
+{% block page_title %}Tổng quan vận hành{% endblock %}
+
+{% block header_actions %}
+<a
+  href="/contents"
+  class="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 cursor-pointer"
+>
+  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+  </svg>
+  <span>Content Plan</span>
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- KPI Strip -->
+<section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số tổng quan">
+  <!-- Via Health -->
+  <div class="rounded-lg border border-slate-200 bg-white p-4">
+    <div class="flex items-center justify-between">
+      <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Tài khoản Via</span>
+      <a href="/vias" class="text-xs font-medium text-blue-600 hover:underline">Chi tiết</a>
+    </div>
+    <div class="mt-2 flex items-baseline gap-2">
+      <span class="font-mono-tech text-2xl font-bold text-slate-900">{{ via_stats.active }}</span>
+      <span class="text-xs text-slate-500">/ {{ via_stats.total }} đang sống</span>
+    </div>
+    <div class="mt-3 flex items-center gap-3 text-xs">
+      <span class="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
+        <span class="h-2 w-2 rounded-full bg-emerald-500"></span> Active: {{ via_stats.active }}
+      </span>
+      <span class="inline-flex items-center gap-1.5 {{ 'text-rose-700 font-semibold' if via_stats.checkpoint > 0 else 'text-slate-500' }}">
+        <span class="h-2 w-2 rounded-full {{ 'bg-rose-500' if via_stats.checkpoint > 0 else 'bg-slate-300' }}"></span> Checkpoint: {{ via_stats.checkpoint }}
+      </span>
+    </div>
+  </div>
+
+  <!-- Active Pages -->
+  <div class="rounded-lg border border-slate-200 bg-white p-4">
+    <div class="flex items-center justify-between">
+      <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Fanpage đang chạy</span>
+      <a href="/pages" class="text-xs font-medium text-blue-600 hover:underline">Quản lý</a>
+    </div>
+    <div class="mt-2 flex items-baseline gap-2">
+      <span class="font-mono-tech text-2xl font-bold text-slate-900">{{ page_stats.active }}</span>
+      <span class="text-xs text-slate-500">/ {{ page_stats.total }} tổng Page</span>
+    </div>
+    <div class="mt-3 flex items-center gap-3 text-xs text-slate-600">
+      <span>Tạm dừng: <strong class="font-mono-tech">{{ page_stats.paused }}</strong></span>
+      <span>Die: <strong class="font-mono-tech text-rose-600">{{ page_stats.die }}</strong></span>
+    </div>
+  </div>
+
+  <!-- Scheduled & Today -->
+  <div class="rounded-lg border border-slate-200 bg-white p-4">
+    <div class="flex items-center justify-between">
+      <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Bài chờ đăng</span>
+      <a href="/contents?status=scheduled" class="text-xs font-medium text-blue-600 hover:underline">Xem hàng đợi</a>
+    </div>
+    <div class="mt-2 flex items-baseline gap-2">
+      <span class="font-mono-tech text-2xl font-bold text-blue-700">{{ content_stats.scheduled }}</span>
+      <span class="text-xs text-slate-500">scheduled</span>
+    </div>
+    <div class="mt-3 flex items-center gap-3 text-xs text-slate-600">
+      <span>Đã đăng hôm nay: <strong class="font-mono-tech text-emerald-700">{{ content_stats.posted_today }}</strong></span>
+      <span>Đang chạy: <strong class="font-mono-tech text-amber-700">{{ content_stats.processing }}</strong></span>
+    </div>
+  </div>
+
+  <!-- Error Queue -->
+  <div class="rounded-lg border {{ 'border-rose-200 bg-rose-50/40' if content_stats.error > 0 else 'border-slate-200 bg-white' }} p-4">
+    <div class="flex items-center justify-between">
+      <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Bài lỗi cần xử lý</span>
+      <a href="/contents?status=error" class="text-xs font-medium text-rose-600 hover:underline">Mở danh sách</a>
+    </div>
+    <div class="mt-2 flex items-baseline gap-2">
+      <span class="font-mono-tech text-2xl font-bold {{ 'text-rose-600' if content_stats.error > 0 else 'text-slate-900' }}">{{ content_stats.error }}</span>
+      <span class="text-xs text-slate-500">tổng đã đăng: {{ content_stats.posted }}</span>
+    </div>
+    <div class="mt-3 text-xs text-slate-600">
+      {% if content_stats.error > 0 %}
+      Có bài lỗi — có thể đặt lại <span class="font-mono-tech font-semibold">scheduled</span> 1 click.
+      {% else %}
+      Không có bài lỗi trong hệ thống.
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- Two-column operational grid -->
+<section class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
+  <!-- Groups Breakdown -->
+  <div class="xl:col-span-7 rounded-lg border border-slate-200 bg-white">
+    <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-900">Chiến dịch / Nhóm nội dung</h2>
+        <p class="text-xs text-slate-500">Thay thế cho các tab Google Sheets (dùng slug để gọi API từ n8n)</p>
+      </div>
+      <a href="/groups" class="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+        Quản lý nhóm
+      </a>
+    </div>
+    <div class="table-scroll overflow-x-auto">
+      {% if groups %}
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-4 py-2.5">Nhóm / Slug</th>
+            <th class="px-4 py-2.5 text-right">Page Active</th>
+            <th class="px-4 py-2.5 text-right">Chờ đăng</th>
+            <th class="px-4 py-2.5 text-right">Đã đăng</th>
+            <th class="px-4 py-2.5 text-right">Lỗi</th>
+            <th class="px-4 py-2.5 text-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for g in groups %}
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="px-4 py-2.5">
+              <div class="font-medium text-slate-900">{{ g.name }}</div>
+              <div class="font-mono-tech text-xs text-slate-500">{{ g.slug }}</div>
+            </td>
+            <td class="px-4 py-2.5 text-right font-mono-tech text-xs">
+              <span class="font-semibold text-emerald-700">{{ g.active_pages }}</span> / {{ g.total_pages }}
+            </td>
+            <td class="px-4 py-2.5 text-right font-mono-tech text-xs font-semibold text-blue-700">{{ g.scheduled_contents }}</td>
+            <td class="px-4 py-2.5 text-right font-mono-tech text-xs text-slate-700">{{ g.posted_contents }}</td>
+            <td class="px-4 py-2.5 text-right font-mono-tech text-xs {{ 'font-semibold text-rose-600' if g.error_contents > 0 else 'text-slate-400' }}">{{ g.error_contents }}</td>
+            <td class="px-4 py-2.5 text-right">
+              <a href="/contents?group_id={{ g.id }}" class="text-xs font-medium text-blue-600 hover:underline">Mở Plan</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="p-8 text-center">
+        <p class="text-sm font-medium text-slate-700">Chưa có nhóm nội dung nào</p>
+        <p class="mt-1 text-xs text-slate-500">Tạo nhóm đầu tiên (vd: PET, Home Decor) để phân loại Fanpage và Content Plan.</p>
+        <a href="/groups" class="mt-3 inline-flex items-center rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">
+          Tạo nhóm đầu tiên
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Recent Publish Logs -->
+  <div class="xl:col-span-5 rounded-lg border border-slate-200 bg-white">
+    <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-900">Nhật ký đăng gần nhất</h2>
+        <p class="text-xs text-slate-500">Kết quả n8n trả về cho từng Fanpage</p>
+      </div>
+      <a href="/api-docs" class="text-xs font-medium text-blue-600 hover:underline">Cấu hình n8n</a>
+    </div>
+    <div class="divide-y divide-slate-100">
+      {% if recent_logs %}
+      {% for log in recent_logs %}
+      <div class="flex items-start justify-between gap-3 px-4 py-2.5 text-xs">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            {% if log.status == 'success' %}
+            <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 border border-emerald-200">
+              Thành công
+            </span>
+            {% else %}
+            <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 font-medium text-rose-700 border border-rose-200">
+              Lỗi
+            </span>
+            {% endif %}
+            <span class="truncate font-medium text-slate-900">{{ log.page_name }}</span>
+            <span class="text-slate-400">·</span>
+            <span class="text-slate-500">{{ log.group_name }}</span>
+          </div>
+          {% if log.error_message %}
+          <p class="mt-1 truncate text-rose-600" title="{{ log.error_message }}">{{ log.error_message }}</p>
+          {% elif log.post_url %}
+          <a href="{{ log.post_url }}" target="_blank" rel="noopener" class="mt-1 block truncate font-mono-tech text-blue-600 hover:underline">
+            {{ log.post_url }}
+          </a>
+          {% endif %}
+        </div>
+        <span class="shrink-0 font-mono-tech text-[11px] text-slate-400">{{ log.posted_at[:16].replace('T', ' ') }}</span>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="p-8 text-center">
+        <p class="text-sm font-medium text-slate-700">Chưa có log đăng bài</p>
+        <p class="mt-1 text-xs text-slate-500">Khi n8n gọi <span class="font-mono-tech">POST /api/n8n/publish-result</span>, kết quả sẽ hiển thị tại đây.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,72 @@
+<tr id="via-row-{{ via.id }}" class="hover:bg-slate-50/80 transition-colors">
+  <td class="px-4 py-3">
+    <div class="font-semibold text-slate-900">{{ via.name }}</div>
+    {% if via.notes %}
+    <div class="mt-0.5 max-w-xs truncate text-xs text-slate-500" title="{{ via.notes }}">{{ via.notes }}</div>
+    {% endif %}
+  </td>
+  <td class="px-4 py-3 font-mono-tech text-xs text-slate-700">
+    {% if via.uid %}
+    <button type="button" @click="copyText('{{ via.uid }}', 'Đã copy UID')" class="hover:text-blue-600 cursor-pointer" title="Click để copy">
+      {{ via.uid }}
+    </button>
+    {% else %}
+    <span class="text-slate-400">—</span>
+    {% endif %}
+  </td>
+  <td class="px-4 py-3 font-mono-tech text-xs text-slate-700">
+    {{ via.n8n_credential_id or '—' }}
+  </td>
+  <td class="px-4 py-3 font-mono-tech text-xs text-slate-700">
+    {% if via.proxy %}
+    <button type="button" @click="copyText('{{ via.proxy }}', 'Đã copy Proxy')" class="max-w-[200px] truncate text-left hover:text-blue-600 cursor-pointer" title="Click để copy proxy đầy đủ">
+      {{ via.proxy | mask_proxy }}
+    </button>
+    {% else %}
+    <span class="text-slate-400">—</span>
+    {% endif %}
+  </td>
+  <td class="px-4 py-3 text-right font-mono-tech text-xs">
+    <a href="/pages?via_id={{ via.id }}" class="font-semibold text-blue-700 hover:underline">
+      {{ via.active_pages or 0 }}/{{ via.total_pages or 0 }}
+    </a>
+  </td>
+  <td class="px-4 py-3">
+    {% if via.status == 'active' %}
+    <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+      <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Active
+    </span>
+    {% elif via.status == 'checkpoint' %}
+    <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700">
+      <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span> Checkpoint
+    </span>
+    {% else %}
+    <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+      <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span> Disabled
+    </span>
+    {% endif %}
+  </td>
+  <td class="px-4 py-3 text-right">
+    <div class="inline-flex items-center gap-2">
+      {% set next_status = 'checkpoint' if via.status == 'active' else 'active' %}
+      <button
+        type="button"
+        hx-post="/vias/{{ via.id }}/status"
+        hx-vals='{"status": "{{ next_status }}"}'
+        hx-target="#via-row-{{ via.id }}"
+        hx-swap="outerHTML"
+        class="rounded border px-2 py-1 text-xs font-medium transition-colors cursor-pointer {{ 'border-rose-200 text-rose-700 hover:bg-rose-50' if via.status == 'active' else 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' }}"
+      >
+        {{ 'Đánh Checkpoint' if via.status == 'active' else 'Kích hoạt Active' }}
+      </button>
+      <button
+        type="button"
+        @click="openEdit({{ via | tojson | forceescape }})"
+        class="text-xs font-medium text-slate-700 hover:text-blue-600 cursor-pointer"
+      >Sửa</button>
+      <form method="post" action="/vias/{{ via.id }}/delete" onsubmit="return confirm('Xóa Via {{ via.name }}? Các Page thuộc Via này sẽ được giữ lại (chưa gán Via).')" class="inline">
+        <button type="submit" class="text-xs font-medium text-rose-600 hover:underline cursor-pointer">Xóa</button>
+      </form>
+    </div>
+  </td>
+</tr>

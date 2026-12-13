@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.14.8/dist/cdn.min.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900" x-data="appShell()">
+  <!-- Mobile backdrop -->
+  <div
+    x-show="mobileNavOpen"
+    x-cloak
+    @click="mobileNavOpen = false"
+    class="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+    aria-hidden="true"
+  ></div>
+
+  <div class="flex min-h-screen">
+    <!-- Persistent Left Sidebar -->
+    <aside
+      class="fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0"
+      :class="mobileNavOpen ? 'translate-x-0' : '-translate-x-full'"
+    >
+      <!-- Brand Header -->
+      <div class="flex h-14 items-center justify-between border-b border-slate-200 px-4">
+        <a href="/" class="flex items-center gap-2.5 cursor-pointer">
+          <span class="flex h-8 w-8 items-center justify-center rounded-md bg-blue-600 text-white shadow-sm">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h16" />
+            </svg>
+          </span>
+          <div class="leading-tight">
+            <div class="text-sm font-bold tracking-tight text-slate-900">{{ app_name }}</div>
+            <div class="font-mono-tech text-[10px] uppercase tracking-wider text-slate-500">SQLite · n8n Ops</div>
+          </div>
+        </a>
+        <button
+          type="button"
+          @click="mobileNavOpen = false"
+          class="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 lg:hidden cursor-pointer"
+          aria-label="Đóng menu"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Điều hướng chính">
+        {% set nav_items = [
+          ('dashboard', '/', 'Tổng quan', 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'),
+          ('vias', '/vias', 'Quản lý Via', 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z'),
+          ('groups', '/groups', 'Nhóm nội dung', 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z'),
+          ('pages', '/pages', 'Quản lý Fanpage', 'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2'),
+          ('contents', '/contents', 'Content Plan', 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4'),
+          ('api_docs', '/api-docs', 'n8n REST API', 'M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4')
+        ] %}
+
+        {% for key, href, label, icon_path in nav_items %}
+        <a
+          href="{{ href }}"
+          class="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150 cursor-pointer {{ 'bg-blue-50 text-blue-700 border border-blue-200/80' if active_nav == key else 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}"
+        >
+          <svg class="h-4 w-4 shrink-0 {{ 'text-blue-600' if active_nav == key else 'text-slate-500' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="{{ icon_path }}" />
+          </svg>
+          <span>{{ label }}</span>
+        </a>
+        {% endfor %}
+      </nav>
+
+      <!-- Backup & Logout Footer -->
+      <div class="border-t border-slate-200 p-3 space-y-1.5">
+        <a
+          href="/backups/sqlite"
+          class="flex w-full items-center justify-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
+        >
+          <svg class="h-4 w-4 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+          </svg>
+          <span>Tải Backup SQLite (.db)</span>
+        </a>
+        <form method="post" action="/logout">
+          <button
+            type="submit"
+            class="flex w-full items-center justify-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            <span>Đăng xuất</span>
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex min-w-0 flex-1 flex-col">
+      <!-- Top Header Bar -->
+      <header class="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-sm lg:px-6">
+        <div class="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            @click="mobileNavOpen = true"
+            class="rounded-md border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer"
+            aria-label="Mở menu"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <h1 class="truncate text-base font-semibold tracking-tight text-slate-900">
+            {% block page_title %}Tổng quan{% endblock %}
+          </h1>
+        </div>
+        <div class="flex items-center gap-2">
+          {% block header_actions %}{% endblock %}
+        </div>
+      </header>
+
+      <!-- Flash Notification Banner -->
+      {% if flash %}
+      <div
+        x-data="{ show: true }"
+        x-show="show"
+        class="mx-4 mt-4 flex items-center justify-between gap-3 rounded-md border px-4 py-2.5 text-sm lg:mx-6 {{ 'border-rose-200 bg-rose-50 text-rose-800' if flash_type == 'error' else 'border-emerald-200 bg-emerald-50 text-emerald-800' }}"
+        role="status"
+      >
+        <div class="flex items-center gap-2">
+          {% if flash_type == 'error' %}
+          <svg class="h-4 w-4 shrink-0 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          {% else %}
+          <svg class="h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          {% endif %}
+          <span>{{ flash }}</span>
+        </div>
+        <button type="button" @click="show = false" class="rounded p-1 hover:bg-black/5 cursor-pointer" aria-label="Đóng thông báo">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      {% endif %}
+
+      <!-- Dynamic Toast Container -->
+      <div
+        x-show="toast.visible"
+        x-cloak
+        x-transition
+        class="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-md border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-xs font-medium text-white shadow-lg"
+        role="status"
+      >
+        <span x-text="toast.message"></span>
+      </div>
+
+      <!-- Page Body -->
+      <main class="flex-1 p-4 lg:p-6">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function appShell() {
+      return {
+        mobileNavOpen: false,
+        toast: { visible: false, message: '', timer: null },
+        showToast(msg) {
+          this.toast.message = msg;
+          this.toast.visible = true;
+          clearTimeout(this.toast.timer);
+          this.toast.timer = setTimeout(() => { this.toast.visible = false; }, 2400);
+        },
+        copyText(text, label = 'Đã sao chép') {
+          if (!text) return;
+          navigator.clipboard.writeText(text).then(() => this.showToast(label));
+        }
+      };
+    }
+
+    document.addEventListener('htmx:responseError', function () {
+      alert('Không thể kết nối máy chủ. Vui lòng thử lại.');
+    });
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

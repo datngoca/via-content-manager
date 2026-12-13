@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đăng nhập · ViaOps Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body class="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+  <div class="w-full max-w-sm">
+    <div class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      <div class="mb-6 flex items-center gap-3">
+        <span class="flex h-10 w-10 items-center justify-center rounded-md bg-blue-600 text-white">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h16" />
+          </svg>
+        </span>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-slate-900">ViaOps Manager</h1>
+          <p class="font-mono-tech text-xs text-slate-500">VIA · FANPAGE · CONTENT PLAN</p>
+        </div>
+      </div>
+
+      {% if error %}
+      <div class="mb-4 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">
+        {{ error }}
+      </div>
+      {% endif %}
+
+      <form method="post" action="/login" class="space-y-4">
+        <input type="hidden" name="next_url" value="{{ next_url }}" />
+        <div>
+          <label for="username" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+            Tài khoản Admin
+          </label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            value="{{ username or '' }}"
+            required
+            autofocus
+            autocomplete="username"
+            class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none"
+            placeholder="admin"
+          />
+        </div>
+        <div>
+          <label for="password" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+            Mật khẩu
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            required
+            autocomplete="current-password"
+            class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none"
+            placeholder="••••••••"
+          />
+        </div>
+        <button
+          type="submit"
+          class="w-full rounded-md bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 cursor-pointer"
+        >
+          Đăng nhập hệ thống
+        </button>
+      </form>
+    </div>
+    <p class="mt-4 text-center font-mono-tech text-xs text-slate-500">
+      Cấu hình tài khoản trong tệp .env
+    </p>
+  </div>
+</body>
+</html>

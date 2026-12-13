@@ -1,0 +1,68 @@
+{% if content %}
+<div class="space-y-4">
+  <div class="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="font-semibold text-slate-900">Bài #{{ content.id }} · {{ content.group_name }}</span>
+      <span class="font-mono-tech text-slate-600">Video ID: {{ content.video_id or '—' }}</span>
+    </div>
+    <p class="mt-1 text-slate-700">{{ content.caption or '(Không có caption)' }}</p>
+    {% if content.status_detail %}
+    <p class="mt-1 font-medium text-slate-800">Tóm tắt: {{ content.status_detail }}</p>
+    {% endif %}
+  </div>
+
+  {% if logs %}
+  <div class="table-scroll max-h-80 overflow-y-auto rounded-md border border-slate-200">
+    <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+      <thead class="sticky top-0 bg-slate-50 font-semibold uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-3 py-2">Fanpage</th>
+          <th class="px-3 py-2">Trạng thái</th>
+          <th class="px-3 py-2">Link bài / Lỗi</th>
+          <th class="px-3 py-2">Thời gian</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 bg-white">
+        {% for log in logs %}
+        <tr>
+          <td class="px-3 py-2">
+            <div class="font-medium text-slate-900">{{ log.page_name or 'Page đã xóa' }}</div>
+            <div class="font-mono-tech text-[11px] text-slate-500">{{ log.resolved_fb_page_id }}</div>
+          </td>
+          <td class="px-3 py-2">
+            {% if log.status == 'success' %}
+            <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">Success</span>
+            {% else %}
+            <span class="inline-flex rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 font-medium text-rose-700">Failed</span>
+            {% endif %}
+          </td>
+          <td class="max-w-xs px-3 py-2">
+            {% if log.post_url %}
+            <a href="{{ log.post_url }}" target="_blank" rel="noopener" class="block truncate font-mono-tech text-blue-600 hover:underline">
+              {{ log.post_url }}
+            </a>
+            {% endif %}
+            {% if log.error_message %}
+            <div class="text-rose-600 break-words">{{ log.error_message }}</div>
+            {% endif %}
+            {% if not log.post_url and not log.error_message %}
+            <span class="text-slate-400">—</span>
+            {% endif %}
+          </td>
+          <td class="px-3 py-2 font-mono-tech text-[11px] text-slate-500 whitespace-nowrap">
+            {{ log.posted_at[:16].replace('T', ' ') }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="rounded-md border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
+    Bài viết này chưa có log đăng lên Fanpage nào.
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="p-4 text-sm text-rose-600">Không tìm thấy thông tin bài viết.</div>
+{% endif %}

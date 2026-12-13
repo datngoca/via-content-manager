@@ -1,0 +1,239 @@
+"""Comprehensive integration & unit tests for ViaOps Manager."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+from app.utils import extract_tiktok_video_id, parse_bulk_pages_text, split_product_links
+
+
+@pytest.fixture()
+def client(tmp_path: Path):
+    settings = Settings(
+        app_name="ViaOps Test",
+        database_path=tmp_path / "test.db",
+        migrations_dir=Path(__file__).resolve().parent.parent / "migrations",
+        admin_username="admin",
+        admin_password="secret-password",
+        secret_key="test-secret-key-for-signing",
+        n8n_api_key="test-n8n-api-key",
+        session_max_age=3600,
+        cookie_secure=False,
+        timezone_offset_hours=7,
+        host="127.0.0.1",
+        port=8000,
+    )
+    app = create_app(settings=settings)
+    with TestClient(app) as tc:
+        yield tc
+
+
+def _login(client: TestClient):
+    res = client.post(
+        "/login",
+        data={"username": "admin", "password": "secret-password", "next_url": "/"},
+        follow_redirects=False,
+    )
+    assert res.status_code == 303
+    assert "viaops_session" in res.cookies
+
+
+def test_utils_helpers():
+    assert (
+        extract_tiktok_video_id("https://www.tiktok.com/@catlover/video/7412345678901234567?is_from_webapp=1")
+        == "7412345678901234567"
+    )
+    assert extract_tiktok_video_id("https://vt.tiktok.com/ZS2abcXYZ/") == "ZS2abcXYZ"
+    assert split_product_links(" Link 1: https://a.co | Link 2: https://b.co | ") == [
+        "Link 1: https://a.co",
+        "Link 2: https://b.co",
+    ]
+    parsed = parse_bulk_pages_text("Page Name\tPage ID\nCozy Home\t10001\nPet World\t10002\n")
+    assert parsed == [("Cozy Home", "10001"), ("Pet World", "10002")]
+
+
+def test_health_and_auth_guards(client: TestClient):
+    assert client.get("/health").json() == {"status": "ok"}
+
+    # Unauthenticated web UI redirects to /login
+    res = client.get("/", follow_redirects=False)
+    assert res.status_code == 303
+    assert "/login" in res.headers["location"]
+
+    # Unauthenticated n8n API returns 401
+    res_api = client.get("/api/n8n/pages")
+    assert res_api.status_code == 401
+
+    # Wrong password returns 401
+    bad_login = client.post("/login", data={"username": "admin", "password": "wrong"})
+    assert bad_login.status_code == 401
+
+    # Valid login allows dashboard access
+    _login(client)
+    dash = client.get("/")
+    assert dash.status_code == 200
+    assert "Tổng quan vận hành" in dash.text
+
+
+def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
+    _login(client)
+    headers = {"X-API-Key": "test-n8n-api-key"}
+
+    # 1. Create two Vias
+    r = client.post(
+        "/vias/create",
+        data={
+            "name": "FB_US_01",
+            "uid": "1000888999",
+            "n8n_credential_id": "cred_01",
+            "proxy": "1.2.3.4:8000:u:p",
+            "status": "active",
+            "notes": "Main US via",
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+
+    r2 = client.post(
+        "/vias/create",
+        data={"name": "FB_US_02", "status": "active"},
+        follow_redirects=False,
+    )
+    assert r2.status_code == 303
+
+    # 2. Create Group
+    rg = client.post(
+        "/groups/create",
+        data={"name": "Home Decor", "slug": "", "description": "Decor Reels"},
+        follow_redirects=False,
+    )
+    assert rg.status_code == 303
+
+    # 3. Bulk Import Pages from Excel/Sheet format
+    rb = client.post(
+        "/pages/bulk-import",
+        data={
+            "raw_lines": "Cozy Room\t104800001\nMinimal Living\t104800002\nPaused Page\t104800003",
+            "via_id": "1",
+            "group_id": "1",
+            "status": "active",
+        },
+        follow_redirects=False,
+    )
+    assert rb.status_code == 303
+
+    # Toggle 3rd page to paused via HTMX
+    rt = client.post("/pages/3/toggle", headers={"HX-Request": "true"})
+    assert rt.status_code == 200
+    assert "Paused" in rt.text
+
+    # Transfer 2nd page to Via #2 via 1-click HTMX
+    rtr = client.post("/pages/2/transfer-via", data={"via_id": "2"}, headers={"HX-Request": "true"})
+    assert rtr.status_code == 200
+
+    # 4. Import Content Plan CSV
+    csv_data = (
+        "Content,URL,Link sp,Trạng thái\n"
+        "Bedroom lighting idea,https://www.tiktok.com/@a/video/7410000000000000001,Link 1: https://geni.us/1 | Link 2: https://geni.us/2,scheduled\n"
+        "Kitchen hack,https://www.tiktok.com/@a/video/7410000000000000002,Link: https://geni.us/3,scheduled\n"
+    ).encode("utf-8")
+    rc = client.post(
+        "/contents/import-csv",
+        data={"group_id": "1"},
+        files={"csv_file": ("plan.csv", csv_data, "text/csv")},
+        follow_redirects=False,
+    )
+    assert rc.status_code == 303
+
+    # 5. n8n GET /api/n8n/next-content (locks item #1 to processing)
+    n1 = client.get("/api/n8n/next-content?group=home-decor&limit=1&lock=true", headers=headers)
+    assert n1.status_code == 200
+    body = n1.json()
+    assert body["count"] == 1
+    assert body["item"]["id"] == 1
+    assert body["item"]["video_id"] == "7410000000000000001"
+    assert body["item"]["status"] == "processing"
+    assert body["item"]["product_links"] == ["Link 1: https://geni.us/1", "Link 2: https://geni.us/2"]
+    # Only 2 active pages (page 3 is paused)
+    assert len(body["pages"]) == 2
+    assert {p["page_id"] for p in body["pages"]} == {"104800001", "104800002"}
+
+    # Second call should fetch item #2 because item #1 is locked
+    n2 = client.get("/api/n8n/next-content?group=home-decor&limit=1&lock=true", headers=headers)
+    assert n2.status_code == 200
+    assert n2.json()["item"]["id"] == 2
+
+    # 6. n8n POST /api/n8n/publish-result
+    pub = client.post(
+        "/api/n8n/publish-result",
+        headers=headers,
+        json={
+            "content_id": 1,
+            "results": [
+                {
+                    "page_id": "104800001",
+                    "status": "success",
+                    "post_url": "https://facebook.com/104800001_555",
+                    "error_message": "",
+                },
+                {
+                    "page_id": "104800002",
+                    "status": "failed",
+                    "post_url": "",
+                    "error_message": "Token expired",
+                },
+            ],
+        },
+    )
+    assert pub.status_code == 200
+    pub_json = pub.json()
+    assert pub_json["ok"] is True
+    assert pub_json["success_count"] == 1
+    assert pub_json["failed_count"] == 1
+    assert pub_json["content"]["status"] == "posted"
+    assert pub_json["content"]["status_detail"] == "Thành công 1/2 Page"
+
+    # Logs partial renders both results
+    logs_html = client.get("/contents/1/logs")
+    assert logs_html.status_code == 200
+    assert "https://facebook.com/104800001_555" in logs_html.text
+    assert "Token expired" in logs_html.text
+
+    # Reset content #1 back to scheduled
+    reset_res = client.post("/contents/1/reset", headers={"HX-Request": "true"})
+    assert reset_res.status_code == 200
+    assert "Scheduled" in reset_res.text
+
+    # 7. n8n GET /api/n8n/pages?via=FB_US_01&group=home-decor&status=active
+    pages_api = client.get("/api/n8n/pages?via=FB_US_01&group=home-decor&status=active", headers=headers)
+    assert pages_api.status_code == 200
+    assert pages_api.json()["count"] == 1
+    assert pages_api.json()["pages"][0]["page_id"] == "104800001"
+
+    # 8. n8n PATCH /api/n8n/vias/FB_US_01/status -> checkpoint
+    patch_via = client.patch(
+        "/api/n8n/vias/FB_US_01/status",
+        headers=headers,
+        json={"status": "checkpoint", "notes": "Token fetch failed"},
+    )
+    assert patch_via.status_code == 200
+    assert patch_via.json()["via"]["status"] == "checkpoint"
+
+    # After FB_US_01 is checkpoint, next-content should exclude its page (104800001)
+    n3 = client.get("/api/n8n/next-content?group=home-decor&limit=1&lock=false", headers=headers)
+    assert n3.status_code == 200
+    assert [p["page_id"] for p in n3.json()["pages"]] == ["104800002"]
+
+    # 9. Backup SQLite & Export CSV
+    bak = client.get("/backups/sqlite")
+    assert bak.status_code == 200
+    assert bak.content.startswith(b"SQLite format 3\x00")
+
+    csv_exp = client.get("/backups/export-csv?group_id=1")
+    assert csv_exp.status_code == 200
+    assert "Bedroom lighting idea" in csv_exp.content.decode("utf-8-sig")
