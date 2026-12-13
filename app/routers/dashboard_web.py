@@ -424,7 +424,7 @@ def contents_page(
     group_id: str = Query(""),
     status: str = Query(""),
     q: str = Query(""),
-    sort: str = Query("newest"),
+    sort: str = Query("queue"),
 ):
     db = request.app.state.db
     group_repo = GroupRepository(db)
@@ -449,6 +449,7 @@ def contents_page(
             contents=contents,
             content_stats=content_repo.stats(request.app.state.settings.timezone_offset_hours),
             summary=content_repo.group_publish_summary(group_id_int),
+            next_up_ids=content_repo.get_next_up_ids(group_id_int),
             filter_group_id=group_id,
             filter_status=status,
             filter_q=q,
@@ -523,9 +524,40 @@ def contents_update_schedule(
         return request.app.state.templates.TemplateResponse(
             request=request,
             name="partials/content_row.html",
-            context={"item": updated},
+            context={"item": updated, "next_up_ids": repo.get_next_up_ids(updated["group_id"])},
         )
     return _redirect_with_flash("/contents", f"Đã cập nhật lịch đăng bài #{content_id}.")
+
+
+@router.post("/contents/{content_id}/prioritize")
+def contents_prioritize(
+    request: Request,
+    content_id: int,
+    group_id: str = Form(""),
+    sort: str = Form("queue"),
+):
+    repo = ContentRepository(request.app.state.db)
+    updated = repo.prioritize_next(content_id)
+    target = f"/contents?sort={sort}" + (f"&group_id={group_id}" if group_id else "")
+    if not updated:
+        return _redirect_with_flash(target, "Không tìm thấy bài viết.", "error")
+    return _redirect_with_flash(
+        target,
+        f"Đã đẩy bài #{content_id} lên #1 — n8n sẽ lấy bài này chạy tiếp theo!",
+    )
+
+
+@router.post("/contents/{content_id}/unprioritize")
+def contents_unprioritize(
+    request: Request,
+    content_id: int,
+    group_id: str = Form(""),
+    sort: str = Form("queue"),
+):
+    repo = ContentRepository(request.app.state.db)
+    repo.clear_priority(content_id)
+    target = f"/contents?sort={sort}" + (f"&group_id={group_id}" if group_id else "")
+    return _redirect_with_flash(target, f"Đã bỏ ghim ưu tiên bài #{content_id}.")
 
 
 @router.post("/contents/bulk-paste")

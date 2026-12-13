@@ -51,23 +51,35 @@
   </td>
   <!-- Status & Publish Summary -->
   <td class="px-3 py-2.5">
-    {% if item.status == 'scheduled' %}
-    <span class="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-      <span class="h-1.5 w-1.5 rounded-full bg-blue-500"></span> Scheduled
-    </span>
-    {% elif item.status == 'processing' %}
-    <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
-      <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span> Processing
-    </span>
-    {% elif item.status == 'posted' %}
-    <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-      <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Posted
-    </span>
-    {% else %}
-    <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700">
-      <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span> Error
-    </span>
-    {% endif %}
+    <div class="flex flex-wrap items-center gap-1">
+      {% if item.status == 'scheduled' %}
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+        <span class="h-1.5 w-1.5 rounded-full bg-blue-500"></span> Scheduled
+      </span>
+      {% elif item.status == 'processing' %}
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+        <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span> Processing
+      </span>
+      {% elif item.status == 'posted' %}
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Posted
+      </span>
+      {% else %}
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700">
+        <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span> Error
+      </span>
+      {% endif %}
+
+      {% if next_up_ids and item.id in next_up_ids %}
+      <span class="inline-flex items-center rounded-full border border-indigo-300 bg-indigo-600 px-2 py-0.5 text-[10px] font-semibold text-white" title="n8n sẽ lấy bài này ở lần chạy tiếp theo">
+        n8n #1 · Sắp chạy
+      </span>
+      {% elif item.priority and item.priority > 0 and item.status == 'scheduled' %}
+      <span class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+        Ưu tiên
+      </span>
+      {% endif %}
+    </div>
     {% if item.status_detail %}
     <div class="mt-1 max-w-[160px] truncate text-[11px] text-slate-600" title="{{ item.status_detail }}">{{ item.status_detail }}</div>
     {% endif %}
@@ -131,6 +143,31 @@
           <span class="font-sans font-medium">Logs (0)</span>
         {% endif %}
       </button>
+      {% if item.status == 'scheduled' and (not next_up_ids or item.id not in next_up_ids) %}
+      <form method="post" action="/contents/{{ item.id }}/prioritize" class="inline">
+        <input type="hidden" name="group_id" value="{{ filter_group_id or '' }}" />
+        <input type="hidden" name="sort" value="{{ filter_sort or 'queue' }}" />
+        <button
+          type="submit"
+          class="rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+          title="Đẩy bài này lên #1 để n8n chạy trước tiên"
+        >
+          Chạy trước
+        </button>
+      </form>
+      {% elif item.status == 'scheduled' and item.priority and item.priority > 0 %}
+      <form method="post" action="/contents/{{ item.id }}/unprioritize" class="inline">
+        <input type="hidden" name="group_id" value="{{ filter_group_id or '' }}" />
+        <input type="hidden" name="sort" value="{{ filter_sort or 'queue' }}" />
+        <button
+          type="submit"
+          class="rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
+          title="Bỏ ghim ưu tiên"
+        >
+          Bỏ ghim
+        </button>
+      </form>
+      {% endif %}
       {% if item.status != 'scheduled' %}
       <button
         type="button"

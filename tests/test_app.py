@@ -293,3 +293,15 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
     )
     assert sched_res.status_code == 200
     assert "15/12/2026 20:30" in sched_res.text
+
+    # 11. Prioritize content #4 ("Chạy trước") -> n8n must pick #4 before #1 or #3
+    prio = client.post(
+        "/contents/4/prioritize",
+        data={"group_id": "1", "sort": "queue"},
+        follow_redirects=False,
+    )
+    assert prio.status_code == 303
+    n_prio = client.get("/api/n8n/next-content?group=home-decor&limit=1&lock=false", headers=headers)
+    assert n_prio.status_code == 200
+    assert n_prio.json()["item"]["id"] == 4
+    assert n_prio.json()["item"]["priority"] >= 1

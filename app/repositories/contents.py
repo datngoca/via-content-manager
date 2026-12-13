@@ -57,10 +57,12 @@ class ContentRepository:
             "newest": "c.id DESC",
             "queue": (
                 "CASE c.status WHEN 'scheduled' THEN 0 WHEN 'processing' THEN 1 WHEN 'error' THEN 2 ELSE 3 END ASC, "
+                "c.priority DESC, "
                 "CASE WHEN c.scheduled_at IS NULL OR c.scheduled_at = '' THEN 1 ELSE 0 END ASC, "
                 "c.scheduled_at ASC, c.id ASC"
             ),
             "scheduled_asc": (
+                "c.priority DESC, "
                 "CASE WHEN c.scheduled_at IS NULL OR c.scheduled_at = '' THEN 1 ELSE 0 END ASC, "
                 "c.scheduled_at ASC, c.id ASC"
             ),
@@ -207,6 +209,66 @@ class ContentRepository:
                 return None
         return self.get_by_id(content_id)
 
+    def prioritize_next(self, content_id: int) -> Optional[dict[str, Any]]:
+        """Promote a scheduled content to the very top of its group's n8n queue."""
+        now = utc_now_iso()
+        with self.db.transaction(immediate=True) as conn:
+            row = conn.execute(
+                "SELECT id, group_id, scheduled_at FROM contents WHERE id = ?",
+                (content_id,),
+            ).fetchone()
+            if not row:
+                return None
+            max_row = conn.execute(
+                "SELECT COALESCE(MAX(priority), 0) AS max_p FROM contents WHERE group_id = ? AND status = 'scheduled'",
+                (row["group_id"],),
+            ).fetchone()
+            next_priority = int(max_row["max_p"]) + 1
+            # Clear future scheduled_at if it would block immediate n8n pickup
+            new_sched = row["scheduled_at"]
+            if new_sched and new_sched > now:
+                new_sched = None
+            conn.execute(
+                "UPDATE contents SET priority = ?, status = 'scheduled', scheduled_at = ? WHERE id = ?",
+                (next_priority, new_sched, content_id),
+            )
+        return self.get_by_id(content_id)
+
+    def clear_priority(self, content_id: int) -> Optional[dict[str, Any]]:
+        with self.db.transaction() as conn:
+            cur = conn.execute("UPDATE contents SET priority = 0 WHERE id = ?", (content_id,))
+            if cur.rowcount == 0:
+                return None
+        return self.get_by_id(content_id)
+
+    def get_next_up_ids(self, group_id: Optional[int] = None) -> set[int]:
+        """Return content IDs that are currently #1 to be picked up next by n8n per group."""
+        now = utc_now_iso()
+        next_ids: set[int] = set()
+        with self.db.connect() as conn:
+            if group_id is not None:
+                group_ids = [group_id]
+            else:
+                group_ids = [r["id"] for r in conn.execute("SELECT id FROM groups").fetchall()]
+            for gid in group_ids:
+                row = conn.execute(
+                    """
+                    SELECT id FROM contents
+                    WHERE group_id = ?
+                      AND status = 'scheduled'
+                      AND (scheduled_at IS NULL OR scheduled_at = '' OR scheduled_at <= ?)
+                    ORDER BY priority DESC,
+                             CASE WHEN scheduled_at IS NULL OR scheduled_at = '' THEN 1 ELSE 0 END ASC,
+                             scheduled_at ASC,
+                             id ASC
+                    LIMIT 1
+                    """,
+                    (gid, now),
+                ).fetchone()
+                if row:
+                    next_ids.add(int(row["id"]))
+        return next_ids
+
     def bulk_insert_csv(
         self,
         group_id: int,
@@ -341,7 +403,10 @@ class ContentRepository:
                     """
                     SELECT * FROM contents
                     WHERE group_id = ? AND status = 'scheduled'
-                    ORDER BY CASE WHEN scheduled_at IS NULL THEN 1 ELSE 0 END, scheduled_at ASC, id ASC
+                    ORDER BY priority DESC,
+                             CASE WHEN scheduled_at IS NULL OR scheduled_at = '' THEN 1 ELSE 0 END ASC,
+                             scheduled_at ASC,
+                             id ASC
                     LIMIT ?
                     """,
                     (group_id, limit),
@@ -353,7 +418,10 @@ class ContentRepository:
                     WHERE group_id = ?
                       AND status = 'scheduled'
                       AND (scheduled_at IS NULL OR scheduled_at = '' OR scheduled_at <= ?)
-                    ORDER BY CASE WHEN scheduled_at IS NULL THEN 1 ELSE 0 END, scheduled_at ASC, id ASC
+                    ORDER BY priority DESC,
+                             CASE WHEN scheduled_at IS NULL OR scheduled_at = '' THEN 1 ELSE 0 END ASC,
+                             scheduled_at ASC,
+                             id ASC
                     LIMIT ?
                     """,
                     (group_id, now, limit),
@@ -378,6 +446,7 @@ class ContentRepository:
                         "product_links_raw": item["product_links"],
                         "product_links": split_product_links(item["product_links"]),
                         "status": item["status"],
+                        "priority": item.get("priority", 0),
                         "scheduled_at": item["scheduled_at"],
                     }
                 )

@@ -135,14 +135,14 @@
         <option value="error" {{ 'selected' if filter_status == 'error' }}>Error ({{ summary.error }})</option>
       </select>
       <select name="sort" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm" aria-label="Sắp xếp bài viết">
+        <option value="queue" {{ 'selected' if filter_sort == 'queue' }}>Thứ tự n8n sẽ chạy (Mặc định)</option>
         <option value="newest" {{ 'selected' if filter_sort == 'newest' }}>Sắp xếp: Mới thêm</option>
-        <option value="queue" {{ 'selected' if filter_sort == 'queue' }}>Thứ tự đăng (Hàng đợi n8n)</option>
         <option value="scheduled_asc" {{ 'selected' if filter_sort == 'scheduled_asc' }}>Lịch đăng: Sớm -> Muộn</option>
         <option value="scheduled_desc" {{ 'selected' if filter_sort == 'scheduled_desc' }}>Lịch đăng: Muộn -> Sớm</option>
         <option value="posted_desc" {{ 'selected' if filter_sort == 'posted_desc' }}>Ngày đăng gần nhất</option>
       </select>
       <button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Lọc</button>
-      {% if filter_q or filter_status or filter_sort != 'newest' %}
+      {% if filter_q or filter_status or filter_sort != 'queue' %}
       <a href="/contents{{ '?group_id=' + filter_group_id if filter_group_id else '' }}" class="text-xs font-medium text-blue-600 hover:underline">Xóa lọc</a>
       {% endif %}
     </form>
