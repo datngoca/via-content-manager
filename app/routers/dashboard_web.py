@@ -17,7 +17,7 @@ from app.repositories.contents import ContentRepository
 from app.repositories.groups import GroupRepository
 from app.repositories.pages import PageRepository
 from app.repositories.vias import ViaRepository
-from app.utils import parse_bulk_pages_text, parse_content_csv
+from app.utils import parse_bulk_contents_tsv, parse_bulk_pages_text, parse_content_csv
 
 router = APIRouter(dependencies=[Depends(require_admin_redirect)], tags=["admin-ui"])
 
@@ -496,6 +496,28 @@ def contents_update(
     if not updated:
         return _redirect_with_flash("/contents", "Không tìm thấy bài viết.", "error")
     return _redirect_with_flash(f"/contents?group_id={group_id}", f"Đã cập nhật bài #{content_id}.")
+
+
+@router.post("/contents/bulk-paste")
+def contents_bulk_paste(
+    request: Request,
+    group_id: int = Form(...),
+    raw_text: str = Form(...),
+    default_status: str = Form("scheduled"),
+):
+    rows = parse_bulk_contents_tsv(raw_text, default_status=default_status)
+    if not rows:
+        return _redirect_with_flash(
+            f"/contents?group_id={group_id}",
+            "Không đọc được dòng hợp lệ nào. Định dạng chuẩn khi dán từ Excel/Sheet: Content <TAB> URL <TAB> Link sp.",
+            "error",
+        )
+    repo = ContentRepository(request.app.state.db)
+    count = repo.bulk_insert_csv(group_id=group_id, rows=rows)
+    return _redirect_with_flash(
+        f"/contents?group_id={group_id}",
+        f"Đã dán và thêm thành công {count} bài viết vào Content Plan.",
+    )
 
 
 @router.post("/contents/import-csv")

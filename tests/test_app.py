@@ -9,7 +9,12 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from app.utils import extract_tiktok_video_id, parse_bulk_pages_text, split_product_links
+from app.utils import (
+    extract_tiktok_video_id,
+    parse_bulk_contents_tsv,
+    parse_bulk_pages_text,
+    split_product_links,
+)
 
 
 @pytest.fixture()
@@ -237,3 +242,23 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
     csv_exp = client.get("/backups/export-csv?group_id=1")
     assert csv_exp.status_code == 200
     assert "Bedroom lighting idea" in csv_exp.content.decode("utf-8-sig")
+
+    # 10. Bulk Paste TSV (Excel/Google Sheets 3-column copy-paste)
+    tsv_sample = (
+        "The perfect Christmas gift idea #amazonfind\thttps://www.tiktok.com/@inspiredshoppers/video/7706724769898499341\tHere's the Pouch Bag: https://geni.us/k0UE25M\n"
+        "Mini burr basket gift idea #burrbaskets\thttps://www.tiktok.com/@inspiredshoppers/video/7704879439083064590\tHere's the Buckets Set: https://geni.us/3vRKb\n"
+    )
+    parsed_tsv = parse_bulk_contents_tsv(tsv_sample)
+    assert len(parsed_tsv) == 2
+    assert parsed_tsv[0]["video_id"] == "7706724769898499341"
+    assert parsed_tsv[0]["product_links"] == "Here's the Pouch Bag: https://geni.us/k0UE25M"
+
+    bp = client.post(
+        "/contents/bulk-paste",
+        data={"group_id": "1", "raw_text": tsv_sample, "default_status": "scheduled"},
+        follow_redirects=False,
+    )
+    assert bp.status_code == 303
+    contents_html = client.get("/contents?group_id=1")
+    assert "7706724769898499341" in contents_html.text
+    assert "7704879439083064590" in contents_html.text

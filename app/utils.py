@@ -125,6 +125,81 @@ def parse_bulk_pages_text(raw_text: str) -> list[tuple[str, str]]:
     return results
 
 
+def parse_bulk_contents_tsv(raw_text: str, default_status: str = "scheduled") -> list[dict[str, str]]:
+    """
+    Parse pasted Excel / Google Sheets tab-separated rows:
+    Column 1: Content (Caption)
+    Column 2: Video URL (TikTok / Douyin)
+    Column 3: Link sp (product_links, optional)
+    Column 4: Status (optional, defaults to default_status)
+    Uses csv.reader with delimiter='\t' to safely handle quoted multi-line captions.
+    """
+    if not raw_text or not raw_text.strip():
+        return []
+
+    reader = csv.reader(io.StringIO(raw_text.strip()), delimiter="\t")
+    rows: list[dict[str, str]] = []
+
+    for cols in reader:
+        cleaned = [c.strip() for c in cols]
+        if not any(cleaned):
+            continue
+
+        # Skip header row if copied from Sheet
+        first_low = cleaned[0].lower()
+        second_low = cleaned[1].lower() if len(cleaned) > 1 else ""
+        if first_low in ("content", "caption", "nội dung", "noi dung") and second_low in ("url", "video_url", "link"):
+            continue
+
+        caption = ""
+        video_url = ""
+        product_links = ""
+        raw_status = ""
+
+        if len(cleaned) >= 3:
+            caption = cleaned[0]
+            video_url = cleaned[1]
+            product_links = cleaned[2]
+            if len(cleaned) >= 4 and cleaned[3]:
+                raw_status = cleaned[3]
+        elif len(cleaned) == 2:
+            if cleaned[1].startswith(("http://", "https://")):
+                caption, video_url = cleaned[0], cleaned[1]
+            elif cleaned[0].startswith(("http://", "https://")):
+                video_url, product_links = cleaned[0], cleaned[1]
+            else:
+                caption, video_url = cleaned[0], cleaned[1]
+        else:
+            # Single column: treat as URL if it looks like a link, otherwise skip
+            if cleaned[0].startswith(("http://", "https://")):
+                video_url = cleaned[0]
+            else:
+                continue
+
+        if not video_url and not caption:
+            continue
+
+        video_id = extract_tiktok_video_id(video_url)
+        if not video_id and video_url:
+            m_vid = re.search(r"/video/(\d{10,25})", video_url)
+            if m_vid:
+                video_id = m_vid.group(1)
+
+        status = normalize_content_status(raw_status) if raw_status else normalize_content_status(default_status)
+
+        rows.append(
+            {
+                "caption": caption,
+                "video_url": video_url,
+                "video_id": video_id,
+                "product_links": product_links,
+                "status": status,
+                "scheduled_at": "",
+            }
+        )
+    return rows
+
+
 def parse_content_csv(csv_bytes: bytes) -> list[dict[str, str]]:
     """
     Parse uploaded CSV content plan.
