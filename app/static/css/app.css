@@ -16,11 +16,17 @@
   --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+html,
+body {
+  overflow-x: hidden;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--surface-canvas);
   color: var(--ink-primary);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .font-mono-tech {
@@ -33,6 +39,10 @@ body {
 }
 
 /* Custom thin scrollbars for dense data tables */
+.table-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+
 .table-scroll::-webkit-scrollbar {
   height: 8px;
   width: 8px;
@@ -45,6 +55,30 @@ body {
 .table-scroll::-webkit-scrollbar-thumb {
   background: var(--border-strong);
   border-radius: 4px;
+}
+
+/* Hide scrollbar on mobile pill tabs while keeping swipeable */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Safe area padding for iOS notch / home indicator */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Prevent iOS Safari zoom on inputs < 16px */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* HTMX loading indicator */

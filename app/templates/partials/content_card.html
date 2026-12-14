@@ -1,0 +1,141 @@
+<article id="content-card-{{ item.id }}" class="rounded-lg border border-slate-200 bg-white p-3.5 shadow-xs space-y-2.5">
+  <!-- Header row: ID + Group + Status + n8n #1 badge -->
+  <div class="flex flex-wrap items-center justify-between gap-1.5">
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span class="font-mono-tech text-xs font-semibold text-slate-500">#{{ item.id }}</span>
+      <span class="inline-flex rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{{ item.group_name }}</span>
+      {% if item.status == 'scheduled' %}
+      <span class="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+        <span class="h-1.5 w-1.5 rounded-full bg-blue-500"></span> Scheduled
+      </span>
+      {% elif item.status == 'processing' %}
+      <span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+        <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span> Processing
+      </span>
+      {% elif item.status == 'posted' %}
+      <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span> Posted
+      </span>
+      {% else %}
+      <span class="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700">
+        <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span> Error
+      </span>
+      {% endif %}
+      {% if next_up_ids and item.id in next_up_ids %}
+      <span class="inline-flex items-center rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+        n8n #1 · Sắp chạy
+      </span>
+      {% elif item.priority and item.priority > 0 and item.status == 'scheduled' %}
+      <span class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+        Ưu tiên
+      </span>
+      {% endif %}
+    </div>
+    {% set total_l = item.total_logs or 0 %}
+    {% set ok_l = item.success_logs or 0 %}
+    {% set fail_l = item.failed_logs or 0 %}
+    <button
+      type="button"
+      hx-get="/contents/{{ item.id }}/logs"
+      hx-target="#logs-modal-body"
+      @click="logsModal = true"
+      class="inline-flex items-center rounded border px-2 py-1 font-mono-tech text-[11px] font-semibold cursor-pointer {% if total_l == 0 %}border-slate-200 bg-slate-50 text-slate-600{% elif fail_l == 0 %}border-emerald-200 bg-emerald-50 text-emerald-700{% elif ok_l > 0 %}border-amber-200 bg-amber-50 text-amber-800{% else %}border-rose-200 bg-rose-50 text-rose-700{% endif %}"
+    >
+      {% if total_l > 0 %}{{ ok_l }}/{{ total_l }} Page{% else %}Logs (0){% endif %}
+    </button>
+  </div>
+
+  <!-- Caption & Video URL -->
+  <div>
+    <p class="line-clamp-2 text-sm font-medium text-slate-900">{{ item.caption or '(Không có caption)' }}</p>
+    <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+      <a href="{{ item.video_url }}" target="_blank" rel="noopener" class="max-w-full truncate text-blue-600 hover:underline">
+        {{ item.video_url }}
+      </a>
+      {% if item.video_id %}
+      <span class="font-mono-tech text-[11px] text-slate-500">ID: {{ item.video_id }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Product Links -->
+  {% if item.product_items %}
+  <div class="rounded-md border border-slate-100 bg-slate-50/80 px-2.5 py-2 space-y-1 text-xs">
+    {% for prod in item.product_items[:2] %}
+    <div class="flex items-start gap-1.5">
+      <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></span>
+      <div class="min-w-0 flex-1">
+        {% if prod.url %}
+        <a href="{{ prod.url }}" target="_blank" rel="noopener" class="line-clamp-1 font-medium text-slate-800 hover:text-blue-600 hover:underline">{{ prod.label }}</a>
+        <div class="truncate font-mono-tech text-[10px] text-blue-600">{{ prod.url }}</div>
+        {% else %}
+        <div class="line-clamp-1 text-slate-700">{{ prod.label }}</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    {% if item.product_items | length > 2 %}
+    <div class="font-mono-tech text-[10px] text-slate-500">+{{ (item.product_items | length) - 2 }} sản phẩm khác</div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Schedule & Status Detail -->
+  <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+    <div>
+      {% if item.status in ('scheduled', 'error') %}
+        {% if item.scheduled_at %}
+        <span class="font-mono-tech font-medium text-blue-700">Lịch: {{ item.scheduled_at | fmt_local_dt }}</span>
+        {% else %}
+        <span class="text-slate-400">Đăng theo hàng đợi n8n</span>
+        {% endif %}
+      {% elif item.posted_at %}
+        <span class="font-mono-tech text-emerald-700">Đăng: {{ item.posted_at | fmt_local_dt }}</span>
+      {% endif %}
+    </div>
+    {% if item.status_detail %}
+    <span class="truncate text-[11px] text-slate-500">{{ item.status_detail }}</span>
+    {% endif %}
+  </div>
+
+  <!-- Touch-friendly Action Bar -->
+  <div class="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+    {% if item.status == 'scheduled' and (not next_up_ids or item.id not in next_up_ids) %}
+    <form method="post" action="/contents/{{ item.id }}/prioritize" class="flex-1">
+      <input type="hidden" name="group_id" value="{{ filter_group_id or '' }}" />
+      <input type="hidden" name="sort" value="{{ filter_sort or 'queue' }}" />
+      <button type="submit" class="min-h-[38px] w-full rounded-md border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer">
+        Chạy trước
+      </button>
+    </form>
+    {% elif item.status == 'scheduled' and item.priority and item.priority > 0 %}
+    <form method="post" action="/contents/{{ item.id }}/unprioritize" class="flex-1">
+      <input type="hidden" name="group_id" value="{{ filter_group_id or '' }}" />
+      <input type="hidden" name="sort" value="{{ filter_sort or 'queue' }}" />
+      <button type="submit" class="min-h-[38px] w-full rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+        Bỏ ghim
+      </button>
+    </form>
+    {% endif %}
+    {% if item.status != 'scheduled' %}
+    <form method="post" action="/contents/{{ item.id }}/reset" class="flex-1">
+      <button type="submit" class="min-h-[38px] w-full rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 cursor-pointer">
+        Đăng lại
+      </button>
+    </form>
+    {% endif %}
+    <button
+      type="button"
+      @click="openEdit({{ item | tojson | forceescape }}, '{{ item.scheduled_at | to_local_input_dt }}')"
+      class="min-h-[38px] rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+    >
+      Sửa / Lịch
+    </button>
+    <form method="post" action="/contents/{{ item.id }}/delete" onsubmit="return confirm('Xóa bài viết #{{ item.id }}?')">
+      <input type="hidden" name="group_id" value="{{ filter_group_id or '' }}" />
+      <button type="submit" class="min-h-[38px] rounded-md border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer">
+        Xóa
+      </button>
+    </form>
+  </div>
+</article>

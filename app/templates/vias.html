@@ -14,28 +14,30 @@
   class="space-y-4"
 >
   <!-- Filter & Action Bar -->
-  <div class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-    <form method="get" action="/vias" class="flex flex-wrap items-center gap-2">
+  <div class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+    <form method="get" action="/vias" class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
       <input
         type="search"
         name="q"
         value="{{ filter_q }}"
         placeholder="Tìm tên Via, UID, proxy..."
-        class="w-56 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-600 focus:outline-none"
+        class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none sm:w-56 sm:py-1.5"
       />
-      <select
-        name="status"
-        onchange="this.form.submit()"
-        class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-blue-600 focus:outline-none"
-      >
-        <option value="">Tất cả trạng thái ({{ via_stats.total }})</option>
-        <option value="active" {{ 'selected' if filter_status == 'active' }}>Active ({{ via_stats.active }})</option>
-        <option value="checkpoint" {{ 'selected' if filter_status == 'checkpoint' }}>Checkpoint ({{ via_stats.checkpoint }})</option>
-        <option value="disabled" {{ 'selected' if filter_status == 'disabled' }}>Disabled ({{ via_stats.disabled }})</option>
-      </select>
-      <button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-        Lọc
-      </button>
+      <div class="flex items-center gap-2">
+        <select
+          name="status"
+          onchange="this.form.submit()"
+          class="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none sm:flex-none sm:py-1.5"
+        >
+          <option value="">Tất cả trạng thái ({{ via_stats.total }})</option>
+          <option value="active" {{ 'selected' if filter_status == 'active' }}>Active ({{ via_stats.active }})</option>
+          <option value="checkpoint" {{ 'selected' if filter_status == 'checkpoint' }}>Checkpoint ({{ via_stats.checkpoint }})</option>
+          <option value="disabled" {{ 'selected' if filter_status == 'disabled' }}>Disabled ({{ via_stats.disabled }})</option>
+        </select>
+        <button type="submit" class="min-h-[38px] rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer sm:min-h-0">
+          Lọc
+        </button>
+      </div>
       {% if filter_q or filter_status %}
       <a href="/vias" class="text-xs font-medium text-blue-600 hover:underline">Xóa lọc</a>
       {% endif %}
@@ -44,7 +46,7 @@
     <button
       type="button"
       @click="createModal = true"
-      class="inline-flex items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 cursor-pointer"
+      class="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 cursor-pointer sm:min-h-0"
     >
       <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -53,10 +55,61 @@
     </button>
   </div>
 
-  <!-- Table -->
-  <div class="rounded-lg border border-slate-200 bg-white">
+  {% if vias %}
+  <!-- Mobile Card List (< 768px) -->
+  <div class="space-y-3 md:hidden">
+    {% for via in vias %}
+    <article class="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-semibold text-slate-900">{{ via.name }}</div>
+          {% if via.uid %}
+          <button type="button" @click="copyText('{{ via.uid }}', 'Đã copy UID')" class="font-mono-tech text-xs text-slate-600 hover:text-blue-600 cursor-pointer">UID: {{ via.uid }}</button>
+          {% endif %}
+        </div>
+        {% if via.status == 'active' %}
+        <span class="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">Active</span>
+        {% elif via.status == 'checkpoint' %}
+        <span class="shrink-0 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700">Checkpoint</span>
+        {% else %}
+        <span class="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">Disabled</span>
+        {% endif %}
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        {% if via.proxy %}
+        <button type="button" @click="copyText('{{ via.proxy }}', 'Đã copy Proxy')" class="truncate font-mono-tech text-slate-700 hover:text-blue-600 cursor-pointer">
+          Proxy: {{ via.proxy | mask_proxy }}
+        </button>
+        {% else %}
+        <span class="text-slate-400">Chưa gắn proxy</span>
+        {% endif %}
+        <a href="/pages?via_id={{ via.id }}" class="font-mono-tech font-semibold text-blue-700 hover:underline">
+          {{ via.active_pages or 0 }}/{{ via.total_pages or 0 }} Page
+        </a>
+      </div>
+      {% if via.notes %}
+      <p class="line-clamp-2 text-xs text-slate-500">{{ via.notes }}</p>
+      {% endif %}
+      <div class="flex items-center gap-2 border-t border-slate-100 pt-2">
+        {% set next_status = 'checkpoint' if via.status == 'active' else 'active' %}
+        <form method="post" action="/vias/{{ via.id }}/status" class="flex-1">
+          <input type="hidden" name="status" value="{{ next_status }}" />
+          <button type="submit" class="min-h-[38px] w-full rounded-md border px-3 py-1.5 text-xs font-semibold cursor-pointer {{ 'border-rose-200 bg-rose-50 text-rose-700' if via.status == 'active' else 'border-emerald-200 bg-emerald-50 text-emerald-700' }}">
+            {{ 'Đánh Checkpoint' if via.status == 'active' else 'Kích hoạt Active' }}
+          </button>
+        </form>
+        <button type="button" @click="openEdit({{ via | tojson | forceescape }})" class="min-h-[38px] rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 cursor-pointer">Sửa</button>
+        <form method="post" action="/vias/{{ via.id }}/delete" onsubmit="return confirm('Xóa Via {{ via.name }}?')">
+          <button type="submit" class="min-h-[38px] rounded-md border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-600 cursor-pointer">Xóa</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <!-- Tablet & Desktop Table (>= 768px) -->
+  <div class="hidden rounded-lg border border-slate-200 bg-white md:block">
     <div class="table-scroll overflow-x-auto">
-      {% if vias %}
       <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr>
@@ -75,26 +128,26 @@
           {% endfor %}
         </tbody>
       </table>
-      {% else %}
-      <div class="p-10 text-center">
-        {% if filter_q or filter_status %}
-        <p class="text-sm font-medium text-slate-700">Không tìm thấy Via khớp bộ lọc</p>
-        <a href="/vias" class="mt-2 inline-block text-xs font-semibold text-blue-600 hover:underline">Xóa bộ lọc</a>
-        {% else %}
-        <p class="text-sm font-medium text-slate-700">Chưa có tài khoản Via nào</p>
-        <p class="mt-1 text-xs text-slate-500">Thêm tài khoản Via đầu tiên (vd: <span class="font-mono-tech">FB_US_01</span>) kèm proxy và credential ID.</p>
-        <button type="button" @click="createModal = true" class="mt-3 rounded-md bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer">
-          + Thêm Via đầu tiên
-        </button>
-        {% endif %}
-      </div>
-      {% endif %}
     </div>
   </div>
+  {% else %}
+  <div class="rounded-lg border border-slate-200 bg-white p-10 text-center">
+    {% if filter_q or filter_status %}
+    <p class="text-sm font-medium text-slate-700">Không tìm thấy Via khớp bộ lọc</p>
+    <a href="/vias" class="mt-2 inline-block text-xs font-semibold text-blue-600 hover:underline">Xóa bộ lọc</a>
+    {% else %}
+    <p class="text-sm font-medium text-slate-700">Chưa có tài khoản Via nào</p>
+    <p class="mt-1 text-xs text-slate-500">Thêm tài khoản Via đầu tiên (vd: <span class="font-mono-tech">FB_US_01</span>) kèm proxy và credential ID.</p>
+    <button type="button" @click="createModal = true" class="mt-3 rounded-md bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer">
+      + Thêm Via đầu tiên
+    </button>
+    {% endif %}
+  </div>
+  {% endif %}
 
   <!-- Create Modal -->
-  <div x-show="createModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="createModal = false" class="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="createModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="createModal = false" class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <h3 class="text-base font-semibold text-slate-900">Thêm tài khoản Via</h3>
       <form method="post" action="/vias/create" class="mt-4 space-y-3">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -142,8 +195,8 @@
   </div>
 
   <!-- Edit Modal -->
-  <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="editModal = false" class="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="editModal = false" class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <h3 class="text-base font-semibold text-slate-900">Cập nhật Via</h3>
       <form method="post" :action="`/vias/${editing.id}/update`" class="mt-4 space-y-3">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

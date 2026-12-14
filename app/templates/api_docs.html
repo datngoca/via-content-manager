@@ -16,7 +16,7 @@
   <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-2">
     <div class="flex items-center gap-2">
       <span class="rounded bg-emerald-100 px-2 py-0.5 font-mono-tech text-xs font-bold text-emerald-800">GET</span>
-      <code class="font-mono-tech text-xs font-semibold text-slate-900">{{ base_url }}/api/n8n/next-content?group={{ groups[0].slug if groups else 'pet' }}&amp;limit=1&amp;lock=true</code>
+      <code class="break-all font-mono-tech text-xs font-semibold text-slate-900">{{ base_url }}/api/n8n/next-content?group={{ groups[0].slug if groups else 'pet' }}&amp;limit=1&amp;lock=true</code>
     </div>
     <p class="text-xs text-slate-600">Lấy bài viết <span class="font-mono-tech">scheduled</span> tiếp theo (tự động lock sang <span class="font-mono-tech">processing</span>) kèm mảng <span class="font-mono-tech">product_links</span> đã tách theo dấu <span class="font-mono-tech">|</span> và danh sách Fanpage <span class="font-mono-tech">active</span> thuộc group đó.</p>
   </div>
@@ -25,7 +25,7 @@
   <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-2">
     <div class="flex items-center gap-2">
       <span class="rounded bg-blue-100 px-2 py-0.5 font-mono-tech text-xs font-bold text-blue-800">POST</span>
-      <code class="font-mono-tech text-xs font-semibold text-slate-900">{{ base_url }}/api/n8n/publish-result</code>
+      <code class="break-all font-mono-tech text-xs font-semibold text-slate-900">{{ base_url }}/api/n8n/publish-result</code>
     </div>
     <p class="text-xs text-slate-600">Ghi kết quả đăng bài lên từng Page vào <span class="font-mono-tech">publish_logs</span> và tự cập nhật <span class="font-mono-tech">contents.status</span> + <span class="font-mono-tech">status_detail</span>.</p>
     <pre class="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono-tech text-xs text-slate-100">{
@@ -47,7 +47,7 @@
   <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-2">
     <div class="flex items-center gap-2">
       <span class="rounded bg-emerald-100 px-2 py-0.5 font-mono-tech text-xs font-bold text-emerald-800">GET</span>
-      <code class="font-mono-tech text-xs font-semibold text-slate-900">{{ base_url }}/api/n8n/pages?via=FB_US_01&amp;group={{ groups[0].slug if groups else 'pet' }}&amp;status=active</code>
+      <code class="break-all font-mono-tech text-xs font-semibold text-slate-900">{{ base_url }}/api/n8n/pages?via=FB_US_01&amp;group={{ groups[0].slug if groups else 'pet' }}&amp;status=active</code>
     </div>
     <p class="text-xs text-slate-600">Lấy danh sách Fanpage động theo Via / Group / Trạng thái (phục vụ workflow Báo cáo View Reels hoặc Cập nhật Comment).</p>
   </div>
@@ -56,7 +56,7 @@
   <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-2">
     <div class="flex items-center gap-2">
       <span class="rounded bg-amber-100 px-2 py-0.5 font-mono-tech text-xs font-bold text-amber-800">PATCH</span>
-      <code class="font-mono-tech text-xs font-semibold text-slate-900">{{ base_url }}/api/n8n/vias/1/status</code>
+      <code class="break-all font-mono-tech text-xs font-semibold text-slate-900">{{ base_url }}/api/n8n/vias/1/status</code>
     </div>
     <p class="text-xs text-slate-600">Tự động đánh dấu Via sang <span class="font-mono-tech">checkpoint</span> khi workflow không lấy được token (hỗ trợ cả <span class="font-mono-tech">id</span> hoặc <span class="font-mono-tech">name</span> như <span class="font-mono-tech">/api/n8n/vias/FB_US_01/status</span>).</p>
     <pre class="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono-tech text-xs text-slate-100">{

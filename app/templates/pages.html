@@ -19,56 +19,60 @@
   class="space-y-4"
 >
   <!-- Filter & Action Toolbar -->
-  <div class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 xl:flex-row xl:items-center xl:justify-between">
-    <form method="get" action="/pages" class="flex flex-wrap items-center gap-2">
+  <div class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 sm:p-4 xl:flex-row xl:items-center xl:justify-between">
+    <form method="get" action="/pages" class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
       <input
         type="search"
         name="q"
         value="{{ filter_q }}"
         placeholder="Tìm tên Page, Page ID..."
-        class="w-48 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-600 focus:outline-none"
+        class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none sm:w-48 sm:py-1.5"
       />
-      <select name="via_id" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
-        <option value="">Tất cả Via</option>
-        {% for v in vias %}
-        <option value="{{ v.id }}" {{ 'selected' if filter_via_id == (v.id|string) }}>{{ v.name }}</option>
-        {% endfor %}
-      </select>
-      <select name="group_id" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
-        <option value="">Tất cả Group</option>
-        {% for g in groups %}
-        <option value="{{ g.id }}" {{ 'selected' if filter_group_id == (g.id|string) }}>{{ g.name }}</option>
-        {% endfor %}
-      </select>
-      <select name="status" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
-        <option value="">Tất cả trạng thái ({{ page_stats.total }})</option>
-        <option value="active" {{ 'selected' if filter_status == 'active' }}>Active ({{ page_stats.active }})</option>
-        <option value="paused" {{ 'selected' if filter_status == 'paused' }}>Paused ({{ page_stats.paused }})</option>
-        <option value="die" {{ 'selected' if filter_status == 'die' }}>Die ({{ page_stats.die }})</option>
-      </select>
-      <button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Lọc</button>
-      {% if filter_q or filter_via_id or filter_group_id or filter_status %}
-      <a href="/pages" class="text-xs font-medium text-blue-600 hover:underline">Xóa lọc</a>
-      {% endif %}
+      <div class="grid grid-cols-3 gap-2 sm:flex sm:items-center">
+        <select name="via_id" onchange="this.form.submit()" class="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm sm:w-auto sm:px-2.5 sm:py-1.5">
+          <option value="">Tất cả Via</option>
+          {% for v in vias %}
+          <option value="{{ v.id }}" {{ 'selected' if filter_via_id == (v.id|string) }}>{{ v.name }}</option>
+          {% endfor %}
+        </select>
+        <select name="group_id" onchange="this.form.submit()" class="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm sm:w-auto sm:px-2.5 sm:py-1.5">
+          <option value="">Tất cả Group</option>
+          {% for g in groups %}
+          <option value="{{ g.id }}" {{ 'selected' if filter_group_id == (g.id|string) }}>{{ g.name }}</option>
+          {% endfor %}
+        </select>
+        <select name="status" onchange="this.form.submit()" class="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm sm:w-auto sm:px-2.5 sm:py-1.5">
+          <option value="">Trạng thái ({{ page_stats.total }})</option>
+          <option value="active" {{ 'selected' if filter_status == 'active' }}>Active ({{ page_stats.active }})</option>
+          <option value="paused" {{ 'selected' if filter_status == 'paused' }}>Paused ({{ page_stats.paused }})</option>
+          <option value="die" {{ 'selected' if filter_status == 'die' }}>Die ({{ page_stats.die }})</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="submit" class="min-h-[38px] flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer sm:min-h-0 sm:flex-none">Lọc</button>
+        {% if filter_q or filter_via_id or filter_group_id or filter_status %}
+        <a href="/pages" class="text-xs font-medium text-blue-600 hover:underline">Xóa lọc</a>
+        {% endif %}
+      </div>
     </form>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
       <button
         type="button"
         @click="bulkModal = true"
-        class="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 cursor-pointer"
+        class="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 cursor-pointer sm:min-h-0"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
-        <span>Bulk Import (Excel/Sheet)</span>
+        <span>Bulk Import</span>
       </button>
       <button
         type="button"
         @click="createModal = true"
-        class="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 cursor-pointer"
+        class="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 cursor-pointer sm:min-h-0"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
         </svg>
         <span>Thêm Page</span>
@@ -76,10 +80,58 @@
     </div>
   </div>
 
-  <!-- Table -->
-  <div class="rounded-lg border border-slate-200 bg-white">
+  {% if pages %}
+  <!-- Mobile Card List (< 768px) -->
+  <div class="space-y-3 md:hidden">
+    {% for page in pages %}
+    <article class="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="truncate font-semibold text-slate-900">{{ page.page_name }}</div>
+          <button type="button" @click="copyText('{{ page.page_id }}', 'Đã copy Page ID')" class="mt-0.5 font-mono-tech text-xs text-slate-600 hover:text-blue-600 cursor-pointer">
+            ID: {{ page.page_id }}
+          </button>
+        </div>
+        {% if page.status == 'active' %}
+        <span class="shrink-0 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">Active</span>
+        {% elif page.status == 'paused' %}
+        <span class="shrink-0 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">Paused</span>
+        {% else %}
+        <span class="shrink-0 inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700">Die</span>
+        {% endif %}
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">{{ page.group_name or 'Chưa gán Group' }}</span>
+        <form method="post" action="/pages/{{ page.id }}/transfer-via" class="flex-1 min-w-[140px]">
+          <select name="via_id" onchange="this.form.submit()" class="w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800">
+            <option value="">-- Chưa gán Via --</option>
+            {% for v in vias %}
+            <option value="{{ v.id }}" {{ 'selected' if page.via_id == v.id }}>{{ v.name }}{{ ' [CP]' if v.status == 'checkpoint' else '' }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+      {% if page.notes %}
+      <p class="text-xs text-slate-500">{{ page.notes }}</p>
+      {% endif %}
+      <div class="flex items-center gap-2 border-t border-slate-100 pt-2">
+        <form method="post" action="/pages/{{ page.id }}/toggle" class="flex-1">
+          <button type="submit" class="min-h-[38px] w-full rounded-md border px-3 py-1.5 text-xs font-semibold cursor-pointer {{ 'border-amber-200 bg-amber-50 text-amber-700' if page.status == 'active' else 'border-emerald-200 bg-emerald-50 text-emerald-700' }}">
+            {{ 'Tạm dừng' if page.status == 'active' else 'Bật chạy' }}
+          </button>
+        </form>
+        <button type="button" @click="openEdit({{ page | tojson | forceescape }})" class="min-h-[38px] rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 cursor-pointer">Sửa</button>
+        <form method="post" action="/pages/{{ page.id }}/delete" onsubmit="return confirm('Xóa Page {{ page.page_name }}?')">
+          <button type="submit" class="min-h-[38px] rounded-md border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-600 cursor-pointer">Xóa</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <!-- Tablet & Desktop Table (>= 768px) -->
+  <div class="hidden rounded-lg border border-slate-200 bg-white md:block">
     <div class="table-scroll overflow-x-auto">
-      {% if pages %}
       <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr>
@@ -97,26 +149,26 @@
           {% endfor %}
         </tbody>
       </table>
-      {% else %}
-      <div class="p-10 text-center">
-        {% if filter_q or filter_via_id or filter_group_id or filter_status %}
-        <p class="text-sm font-medium text-slate-700">Không có Page nào khớp bộ lọc</p>
-        <a href="/pages" class="mt-2 inline-block text-xs font-semibold text-blue-600 hover:underline">Xóa bộ lọc</a>
-        {% else %}
-        <p class="text-sm font-medium text-slate-700">Chưa có Fanpage nào</p>
-        <p class="mt-1 text-xs text-slate-500">Bạn có thể copy trực tiếp 2 cột <span class="font-mono-tech">Tên Page &lt;tab&gt; Page ID</span> từ Google Sheets và dán vào Bulk Import.</p>
-        <button type="button" @click="bulkModal = true" class="mt-3 rounded-md bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer">
-          Mở Bulk Import
-        </button>
-        {% endif %}
-      </div>
-      {% endif %}
     </div>
   </div>
+  {% else %}
+  <div class="rounded-lg border border-slate-200 bg-white p-10 text-center">
+    {% if filter_q or filter_via_id or filter_group_id or filter_status %}
+    <p class="text-sm font-medium text-slate-700">Không có Page nào khớp bộ lọc</p>
+    <a href="/pages" class="mt-2 inline-block text-xs font-semibold text-blue-600 hover:underline">Xóa bộ lọc</a>
+    {% else %}
+    <p class="text-sm font-medium text-slate-700">Chưa có Fanpage nào</p>
+    <p class="mt-1 text-xs text-slate-500">Copy trực tiếp 2 cột <span class="font-mono-tech">Tên Page &lt;tab&gt; Page ID</span> từ Google Sheets và dán vào Bulk Import.</p>
+    <button type="button" @click="bulkModal = true" class="mt-3 rounded-md bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer">
+      Mở Bulk Import
+    </button>
+    {% endif %}
+  </div>
+  {% endif %}
 
   <!-- Bulk Import Modal -->
-  <div x-show="bulkModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="bulkModal = false" class="w-full max-w-xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="bulkModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="bulkModal = false" class="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <h3 class="text-base font-semibold text-slate-900">Bulk Import Fanpage từ Excel / Google Sheets</h3>
       <p class="mt-1 text-xs text-slate-500">Dán mỗi dòng theo dạng <span class="font-mono-tech">Tên Page &lt;TAB&gt; Page ID</span> (cũng hỗ trợ dấu phẩy hoặc dấu <span class="font-mono-tech">|</span>).</p>
       <form method="post" action="/pages/bulk-import" class="mt-4 space-y-3">
@@ -174,8 +226,8 @@
   </div>
 
   <!-- Create Single Page Modal -->
-  <div x-show="createModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="createModal = false" class="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="createModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="createModal = false" class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <h3 class="text-base font-semibold text-slate-900">Thêm Fanpage mới</h3>
       <form method="post" action="/pages/create" class="mt-4 space-y-3">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -231,8 +283,8 @@
   </div>
 
   <!-- Edit Page Modal -->
-  <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="editModal = false" class="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="editModal = false" class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <h3 class="text-base font-semibold text-slate-900">Sửa thông tin Fanpage</h3>
       <form method="post" :action="`/pages/${editing.id}/update`" class="mt-4 space-y-3">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

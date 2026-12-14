@@ -98,8 +98,8 @@
   </div>
 
   <!-- Edit Group Modal -->
-  <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="editModal = false" class="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="editModal = false" class="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <h3 class="text-base font-semibold text-slate-900">Sửa nhóm nội dung</h3>
       <form method="post" :action="`/groups/${editGroup.id}/update`" class="mt-4 space-y-3">
         <div>

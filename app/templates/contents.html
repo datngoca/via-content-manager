@@ -59,18 +59,18 @@
   @keydown.escape.window="createModal = false; bulkPasteModal = false; csvModal = false; editModal = false; logsModal = false"
   class="space-y-4"
 >
-  <!-- Group Tabs (Google Sheet Tab Replacement) -->
-  <div class="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3">
+  <!-- Group Tabs (Swipeable strip on mobile, wrap on desktop) -->
+  <div class="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-slate-200 pb-3 sm:flex-wrap">
     <a
       href="/contents{{ '?status=' + filter_status if filter_status else '' }}"
-      class="rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer {{ 'bg-slate-900 text-white' if not filter_group_id else 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100' }}"
+      class="shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-xs font-semibold transition-colors cursor-pointer sm:py-1.5 {{ 'bg-slate-900 text-white' if not filter_group_id else 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100' }}"
     >
       Tất cả ({{ content_stats.total }})
     </a>
     {% for g in groups %}
     <a
       href="/contents?group_id={{ g.id }}{{ '&status=' + filter_status if filter_status else '' }}"
-      class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer {{ 'bg-blue-600 text-white' if filter_group_id == (g.id|string) else 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100' }}"
+      class="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors cursor-pointer sm:py-1.5 {{ 'bg-blue-600 text-white' if filter_group_id == (g.id|string) else 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100' }}"
     >
       <span>{{ g.name }}</span>
       <span class="font-mono-tech text-[11px] opacity-80">({{ g.scheduled_contents }})</span>
@@ -78,7 +78,7 @@
     {% endfor %}
     <a
       href="/groups"
-      class="rounded-md border border-dashed border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:border-blue-400 hover:text-blue-600 cursor-pointer"
+      class="shrink-0 whitespace-nowrap rounded-md border border-dashed border-slate-300 px-2.5 py-2 text-xs font-medium text-slate-600 hover:border-blue-400 hover:text-blue-600 cursor-pointer sm:py-1.5"
     >
       + Nhóm mới
     </a>
@@ -115,8 +115,8 @@
   </div>
 
   <!-- Filter & Action Toolbar -->
-  <div class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 xl:flex-row xl:items-center xl:justify-between">
-    <form method="get" action="/contents" class="flex flex-wrap items-center gap-2">
+  <div class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 sm:p-4 xl:flex-row xl:items-center xl:justify-between">
+    <form method="get" action="/contents" class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
       {% if filter_group_id %}
       <input type="hidden" name="group_id" value="{{ filter_group_id }}" />
       {% endif %}
@@ -125,34 +125,38 @@
         name="q"
         value="{{ filter_q }}"
         placeholder="Tìm caption, sản phẩm, video ID..."
-        class="w-52 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-600 focus:outline-none"
+        class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none sm:w-56 sm:py-1.5"
       />
-      <select name="status" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
-        <option value="">Tất cả trạng thái</option>
-        <option value="scheduled" {{ 'selected' if filter_status == 'scheduled' }}>Scheduled ({{ summary.scheduled }})</option>
-        <option value="processing" {{ 'selected' if filter_status == 'processing' }}>Processing ({{ summary.processing }})</option>
-        <option value="posted" {{ 'selected' if filter_status == 'posted' }}>Posted ({{ summary.posted }})</option>
-        <option value="error" {{ 'selected' if filter_status == 'error' }}>Error ({{ summary.error }})</option>
-      </select>
-      <select name="sort" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm" aria-label="Sắp xếp bài viết">
-        <option value="queue" {{ 'selected' if filter_sort == 'queue' }}>Thứ tự n8n sẽ chạy (Mặc định)</option>
-        <option value="newest" {{ 'selected' if filter_sort == 'newest' }}>Sắp xếp: Mới thêm</option>
-        <option value="scheduled_asc" {{ 'selected' if filter_sort == 'scheduled_asc' }}>Lịch đăng: Sớm -> Muộn</option>
-        <option value="scheduled_desc" {{ 'selected' if filter_sort == 'scheduled_desc' }}>Lịch đăng: Muộn -> Sớm</option>
-        <option value="posted_desc" {{ 'selected' if filter_sort == 'posted_desc' }}>Ngày đăng gần nhất</option>
-      </select>
-      <button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Lọc</button>
-      {% if filter_q or filter_status or filter_sort != 'queue' %}
-      <a href="/contents{{ '?group_id=' + filter_group_id if filter_group_id else '' }}" class="text-xs font-medium text-blue-600 hover:underline">Xóa lọc</a>
-      {% endif %}
+      <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+        <select name="status" onchange="this.form.submit()" class="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm sm:w-auto sm:py-1.5">
+          <option value="">Tất cả trạng thái</option>
+          <option value="scheduled" {{ 'selected' if filter_status == 'scheduled' }}>Scheduled ({{ summary.scheduled }})</option>
+          <option value="processing" {{ 'selected' if filter_status == 'processing' }}>Processing ({{ summary.processing }})</option>
+          <option value="posted" {{ 'selected' if filter_status == 'posted' }}>Posted ({{ summary.posted }})</option>
+          <option value="error" {{ 'selected' if filter_status == 'error' }}>Error ({{ summary.error }})</option>
+        </select>
+        <select name="sort" onchange="this.form.submit()" class="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm sm:w-auto sm:py-1.5" aria-label="Sắp xếp bài viết">
+          <option value="queue" {{ 'selected' if filter_sort == 'queue' }}>Thứ tự n8n chạy</option>
+          <option value="newest" {{ 'selected' if filter_sort == 'newest' }}>Mới thêm</option>
+          <option value="scheduled_asc" {{ 'selected' if filter_sort == 'scheduled_asc' }}>Lịch: Sớm -> Muộn</option>
+          <option value="scheduled_desc" {{ 'selected' if filter_sort == 'scheduled_desc' }}>Lịch: Muộn -> Sớm</option>
+          <option value="posted_desc" {{ 'selected' if filter_sort == 'posted_desc' }}>Ngày đăng gần nhất</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="submit" class="min-h-[38px] flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer sm:min-h-0 sm:flex-none">Lọc</button>
+        {% if filter_q or filter_status or filter_sort != 'queue' %}
+        <a href="/contents{{ '?group_id=' + filter_group_id if filter_group_id else '' }}" class="text-xs font-medium text-blue-600 hover:underline">Xóa lọc</a>
+        {% endif %}
+      </div>
     </form>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
       <a
         href="/backups/export-csv{{ '?group_id=' + filter_group_id if filter_group_id else '' }}"
-        class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+        class="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer sm:min-h-0"
       >
-        <svg class="h-4 w-4 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg class="h-4 w-4 shrink-0 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
         </svg>
         <span>Xuất CSV</span>
@@ -161,20 +165,20 @@
         type="button"
         @click="bulkPasteModal = true"
         {% if not groups %}disabled{% endif %}
-        class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+        class="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer sm:min-h-0"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
         </svg>
-        <span>Dán nhanh (Excel/Sheet)</span>
+        <span>Dán Sheet</span>
       </button>
       <button
         type="button"
         @click="csvModal = true"
         {% if not groups %}disabled{% endif %}
-        class="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 cursor-pointer"
+        class="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 cursor-pointer sm:min-h-0"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4m0 0L8 8m4-4v12" />
         </svg>
         <span>Import CSV</span>
@@ -183,9 +187,9 @@
         type="button"
         @click="createModal = true"
         {% if not groups %}disabled{% endif %}
-        class="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+        class="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer sm:min-h-0"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
         </svg>
         <span>Thêm bài</span>
@@ -193,10 +197,17 @@
     </div>
   </div>
 
-  <!-- Spreadsheet Table -->
-  <div class="rounded-lg border border-slate-200 bg-white">
+  {% if contents %}
+  <!-- Mobile Card View (< 768px) -->
+  <div class="space-y-3 md:hidden">
+    {% for item in contents %}
+      {% include "partials/content_card.html" %}
+    {% endfor %}
+  </div>
+
+  <!-- Tablet & Desktop Spreadsheet Table (>= 768px) -->
+  <div class="hidden rounded-lg border border-slate-200 bg-white md:block">
     <div class="table-scroll overflow-x-auto">
-      {% if contents %}
       <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
         <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr>
@@ -216,38 +227,38 @@
           {% endfor %}
         </tbody>
       </table>
-      {% else %}
-      <div class="p-10 text-center">
-        {% if not groups %}
-        <p class="text-sm font-medium text-slate-700">Cần tạo Nhóm nội dung trước khi thêm bài</p>
-        <a href="/groups" class="mt-3 inline-flex rounded-md bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">
-          Đi tới tạo Nhóm
-        </a>
-        {% elif filter_q or filter_status %}
-        <p class="text-sm font-medium text-slate-700">Không có bài viết nào khớp bộ lọc</p>
-        <a href="/contents{{ '?group_id=' + filter_group_id if filter_group_id else '' }}" class="mt-2 inline-block text-xs font-semibold text-blue-600 hover:underline">
-          Xóa bộ lọc
-        </a>
-        {% else %}
-        <p class="text-sm font-medium text-slate-700">Chưa có bài viết nào trong Content Plan</p>
-        <p class="mt-1 text-xs text-slate-500">Thêm bài thủ công hoặc Import file CSV có các cột <span class="font-mono-tech">Content, URL, Link sp, Trạng thái</span>.</p>
-        <div class="mt-3 flex justify-center gap-2">
-          <button type="button" @click="csvModal = true" class="rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 cursor-pointer">
-            Import CSV
-          </button>
-          <button type="button" @click="createModal = true" class="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer">
-            + Thêm bài đầu tiên
-          </button>
-        </div>
-        {% endif %}
-      </div>
-      {% endif %}
     </div>
   </div>
+  {% else %}
+  <div class="rounded-lg border border-slate-200 bg-white p-8 text-center sm:p-10">
+    {% if not groups %}
+    <p class="text-sm font-medium text-slate-700">Cần tạo Nhóm nội dung trước khi thêm bài</p>
+    <a href="/groups" class="mt-3 inline-flex rounded-md bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700">
+      Đi tới tạo Nhóm
+    </a>
+    {% elif filter_q or filter_status %}
+    <p class="text-sm font-medium text-slate-700">Không có bài viết nào khớp bộ lọc</p>
+    <a href="/contents{{ '?group_id=' + filter_group_id if filter_group_id else '' }}" class="mt-2 inline-block text-xs font-semibold text-blue-600 hover:underline">
+      Xóa bộ lọc
+    </a>
+    {% else %}
+    <p class="text-sm font-medium text-slate-700">Chưa có bài viết nào trong Content Plan</p>
+    <p class="mt-1 text-xs text-slate-500">Dán trực tiếp từ Excel/Google Sheets hoặc Import CSV (<span class="font-mono-tech">Content, URL, Link sp, Trạng thái</span>).</p>
+    <div class="mt-4 flex flex-wrap justify-center gap-2">
+      <button type="button" @click="bulkPasteModal = true" class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer">
+        Dán từ Excel/Sheet
+      </button>
+      <button type="button" @click="createModal = true" class="rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer">
+        + Thêm bài đầu tiên
+      </button>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
 
   <!-- Create Content Modal -->
-  <div x-show="createModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="createModal = false" class="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="createModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="createModal = false" class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <h3 class="text-base font-semibold text-slate-900">Thêm bài vào Content Plan</h3>
       <form method="post" action="/contents/create" class="mt-4 space-y-3">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -299,8 +310,8 @@
   </div>
 
   <!-- Bulk Paste (Excel/Google Sheets) Modal -->
-  <div x-show="bulkPasteModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="bulkPasteModal = false" class="w-full max-w-3xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="bulkPasteModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="bulkPasteModal = false" class="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-semibold text-slate-900">Dán nhanh Content Plan từ Excel / Google Sheets</h3>
@@ -397,8 +408,8 @@
   </div>
 
   <!-- CSV Import Modal -->
-  <div x-show="csvModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="csvModal = false" class="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="csvModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="csvModal = false" class="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <h3 class="text-base font-semibold text-slate-900">Import Content Plan từ CSV</h3>
       <p class="mt-1 text-xs text-slate-500">Hỗ trợ file CSV (UTF-8) xuất từ Google Sheets với các cột: <span class="font-mono-tech font-medium">Content, URL, Link sp, Trạng thái</span>.</p>
       <form method="post" action="/contents/import-csv" enctype="multipart/form-data" class="mt-4 space-y-3">
@@ -424,8 +435,8 @@
   </div>
 
   <!-- Edit Content Modal -->
-  <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="editModal = false" class="w-full max-w-lg rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="editModal = false" class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <h3 class="text-base font-semibold text-slate-900">Sửa bài viết #<span x-text="editing.id"></span></h3>
       <form method="post" :action="`/contents/${editing.id}/update`" class="mt-4 space-y-3">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -476,8 +487,8 @@
   </div>
 
   <!-- Publish Logs Modal -->
-  <div x-show="logsModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div @click.outside="logsModal = false" class="w-full max-w-2xl rounded-lg border border-slate-200 bg-white p-5 shadow-xl">
+  <div x-show="logsModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="logsModal = false" class="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <h3 class="text-base font-semibold text-slate-900">Chi tiết kết quả đăng bài theo từng Fanpage</h3>
         <button type="button" @click="logsModal = false" class="rounded p-1 text-slate-500 hover:bg-slate-100 cursor-pointer" aria-label="Đóng">
