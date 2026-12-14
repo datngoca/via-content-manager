@@ -425,6 +425,8 @@ def contents_page(
     status: str = Query(""),
     q: str = Query(""),
     sort: str = Query("queue"),
+    page: int = Query(1, ge=1),
+    per_page: int = Query(25, ge=10, le=200),
 ):
     db = request.app.state.db
     group_repo = GroupRepository(db)
@@ -432,11 +434,22 @@ def contents_page(
 
     groups = group_repo.list_groups()
     group_id_int = _parse_optional_int(group_id)
+    total_filtered = content_repo.count_contents(
+        group_id=group_id_int,
+        status=status or None,
+        search=q or None,
+    )
+    total_pages = max(1, (total_filtered + per_page - 1) // per_page)
+    current_page = min(page, total_pages)
+    offset = (current_page - 1) * per_page
+
     contents = content_repo.list_contents(
         group_id=group_id_int,
         status=status or None,
         search=q or None,
         sort=sort,
+        limit=per_page,
+        offset=offset,
     )
 
     return request.app.state.templates.TemplateResponse(
@@ -454,6 +467,10 @@ def contents_page(
             filter_status=status,
             filter_q=q,
             filter_sort=sort,
+            current_page=current_page,
+            per_page=per_page,
+            total_filtered=total_filtered,
+            total_pages=total_pages,
         ),
     )
 

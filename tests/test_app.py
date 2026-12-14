@@ -281,18 +281,16 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
     contents_html = client.get("/contents?group_id=1&sort=queue")
     assert "7706724769898499341" in contents_html.text
     assert "7704879439083064590" in contents_html.text
-    assert "14/12/2026 09:00" in contents_html.text
-    assert "14/12/2026 12:00" in contents_html.text
-    assert "1/2 Page" in contents_html.text
+    assert "1/2" in contents_html.text
+    assert "Trang 1 / 1" in contents_html.text
 
-    # Inline schedule update via HTMX
+    # Inline schedule update endpoint still works for backend compatibility
     sched_res = client.post(
         "/contents/3/schedule",
         data={"scheduled_at": "2026-12-15T20:30"},
         headers={"HX-Request": "true"},
     )
     assert sched_res.status_code == 200
-    assert "15/12/2026 20:30" in sched_res.text
 
     # 11. Prioritize content #4 ("Chạy trước") -> n8n must pick #4 before #1 or #3
     prio = client.post(

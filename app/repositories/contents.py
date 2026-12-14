@@ -21,6 +21,28 @@ class ContentRepository:
     def __init__(self, db: Database) -> None:
         self.db = db
 
+    def count_contents(
+        self,
+        group_id: Optional[int] = None,
+        status: Optional[str] = None,
+        search: Optional[str] = None,
+    ) -> int:
+        query = "SELECT COUNT(*) AS cnt FROM contents c WHERE 1=1"
+        params: list[Any] = []
+        if group_id is not None:
+            query += " AND c.group_id = ?"
+            params.append(group_id)
+        if status and status in VALID_CONTENT_STATUSES:
+            query += " AND c.status = ?"
+            params.append(status)
+        if search:
+            like = f"%{search.strip()}%"
+            query += " AND (c.caption LIKE ? OR c.video_url LIKE ? OR c.video_id LIKE ? OR c.product_links LIKE ? OR c.status_detail LIKE ?)"
+            params.extend([like, like, like, like, like])
+        with self.db.connect() as conn:
+            row = conn.execute(query, params).fetchone()
+            return int(row["cnt"]) if row else 0
+
     def list_contents(
         self,
         group_id: Optional[int] = None,
@@ -28,6 +50,7 @@ class ContentRepository:
         search: Optional[str] = None,
         sort: str = "newest",
         limit: int = 200,
+        offset: int = 0,
     ) -> list[dict[str, Any]]:
         query = """
             SELECT
@@ -76,8 +99,8 @@ class ContentRepository:
             ),
         }
         order_by = order_clauses.get(sort, order_clauses["newest"])
-        query += f" ORDER BY {order_by} LIMIT ?"
-        params.append(limit)
+        query += f" ORDER BY {order_by} LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
 
         with self.db.connect() as conn:
             rows = [dict(r) for r in conn.execute(query, params).fetchall()]

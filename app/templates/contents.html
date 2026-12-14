@@ -206,19 +206,18 @@
   </div>
 
   <!-- Tablet & Desktop Spreadsheet Table (>= 768px) -->
-  <div class="hidden rounded-lg border border-slate-200 bg-white md:block">
+  <div class="hidden overflow-hidden rounded-lg border border-slate-200 bg-white md:block">
     <div class="table-scroll overflow-x-auto">
-      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <table class="w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
           <tr>
-            <th class="px-3 py-3">ID</th>
-            <th class="px-3 py-3">Group</th>
-            <th class="px-3 py-3">Content (Caption)</th>
-            <th class="px-3 py-3">Video TikTok / ID</th>
-            <th class="px-3 py-3">Sản phẩm &amp; Link SP</th>
-            <th class="px-3 py-3">Trạng thái</th>
-            <th class="px-3 py-3">Lịch đăng (GMT+7)</th>
-            <th class="px-3 py-3 text-right">Log Page &amp; Thao tác</th>
+            <th class="px-2.5 py-2.5">ID</th>
+            <th class="px-2.5 py-2.5">Group</th>
+            <th class="px-2.5 py-2.5">Content (Caption)</th>
+            <th class="px-2.5 py-2.5">Video</th>
+            <th class="px-2.5 py-2.5">Sản phẩm &amp; Link SP</th>
+            <th class="px-2.5 py-2.5">Trạng thái</th>
+            <th class="px-2.5 py-2.5 text-right">Log &amp; Thao tác</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -227,6 +226,52 @@
           {% endfor %}
         </tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- Pagination Bar (keeps page height compact & fast) -->
+  {% set base_qs = 'sort=' ~ filter_sort ~ '&per_page=' ~ per_page ~ ('&group_id=' ~ filter_group_id if filter_group_id else '') ~ ('&status=' ~ filter_status if filter_status else '') ~ ('&q=' ~ (filter_q | urlencode) if filter_q else '') %}
+  <div class="flex flex-col items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 sm:flex-row">
+    <div class="flex flex-wrap items-center gap-2">
+      <span>
+        Hiển thị <strong class="font-mono-tech text-slate-900">{{ ((current_page - 1) * per_page) + 1 }}–{{ [current_page * per_page, total_filtered] | min }}</strong>
+        / <strong class="font-mono-tech text-slate-900">{{ total_filtered }}</strong> bài
+      </span>
+      <span class="text-slate-300">|</span>
+      <form method="get" action="/contents" class="inline-flex items-center gap-1.5">
+        {% if filter_group_id %}<input type="hidden" name="group_id" value="{{ filter_group_id }}" />{% endif %}
+        {% if filter_status %}<input type="hidden" name="status" value="{{ filter_status }}" />{% endif %}
+        {% if filter_q %}<input type="hidden" name="q" value="{{ filter_q }}" />{% endif %}
+        <input type="hidden" name="sort" value="{{ filter_sort }}" />
+        <label for="per_page_sel" class="text-slate-500">Mỗi trang:</label>
+        <select id="per_page_sel" name="per_page" onchange="this.form.submit()" class="rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono-tech text-xs text-slate-800">
+          <option value="25" {{ 'selected' if per_page == 25 }}>25</option>
+          <option value="50" {{ 'selected' if per_page == 50 }}>50</option>
+          <option value="100" {{ 'selected' if per_page == 100 }}>100</option>
+        </select>
+      </form>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      {% if current_page > 1 %}
+      <a href="/contents?{{ base_qs }}&page={{ current_page - 1 }}" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+        ← Trước
+      </a>
+      {% else %}
+      <span class="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-400">← Trước</span>
+      {% endif %}
+
+      <span class="px-2 font-mono-tech font-semibold text-slate-800">
+        Trang {{ current_page }} / {{ total_pages }}
+      </span>
+
+      {% if current_page < total_pages %}
+      <a href="/contents?{{ base_qs }}&page={{ current_page + 1 }}" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+        Sau →
+      </a>
+      {% else %}
+      <span class="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-400">Sau →</span>
+      {% endif %}
     </div>
   </div>
   {% else %}
