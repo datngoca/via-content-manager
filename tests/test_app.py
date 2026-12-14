@@ -266,14 +266,20 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
     assert parsed_tsv[0]["video_id"] == "7706724769898499341"
     assert parsed_tsv[0]["product_links"] == "Here's the Pouch Bag: https://geni.us/k0UE25M"
 
+    # Create a second group to verify multi-group bulk paste
+    rg2 = client.post(
+        "/groups/create",
+        data={"name": "Home Decor 2", "slug": "home-decor-2", "description": "Decor 2"},
+        follow_redirects=False,
+    )
+    assert rg2.status_code == 303
+
     bp = client.post(
         "/contents/bulk-paste",
         data={
-            "group_id": "1",
+            "group_ids": ["1", "2"],
             "raw_text": tsv_sample,
             "default_status": "scheduled",
-            "schedule_start": "2026-12-14T09:00",
-            "interval_hours": "3",
         },
         follow_redirects=False,
     )
@@ -283,6 +289,10 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
     assert "7704879439083064590" in contents_html.text
     assert "1/2" in contents_html.text
     assert "Trang 1 / 1" in contents_html.text
+
+    contents_g2 = client.get("/contents?group_id=2&sort=queue")
+    assert "7706724769898499341" in contents_g2.text
+    assert "7704879439083064590" in contents_g2.text
 
     # Inline schedule update endpoint still works for backend compatibility
     sched_res = client.post(

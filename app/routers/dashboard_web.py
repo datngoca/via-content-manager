@@ -580,38 +580,38 @@ def contents_unprioritize(
 @router.post("/contents/bulk-paste")
 def contents_bulk_paste(
     request: Request,
-    group_id: int = Form(...),
     raw_text: str = Form(...),
+    group_ids: list[int] = Form(default=[]),
+    group_id: Optional[int] = Form(default=None),
     default_status: str = Form("scheduled"),
-    schedule_start: str = Form(""),
-    interval_hours: str = Form("3"),
 ):
+    target_groups = list(dict.fromkeys([*group_ids, *([group_id] if group_id is not None else [])]))
+    if not target_groups:
+        return _redirect_with_flash(
+            "/contents",
+            "Vui lòng chọn ít nhất 1 nhóm nội dung để thêm bài.",
+            "error",
+        )
+
     rows = parse_bulk_contents_tsv(raw_text, default_status=default_status)
+    redirect_url = f"/contents?group_id={target_groups[0]}" if len(target_groups) == 1 else "/contents"
     if not rows:
         return _redirect_with_flash(
-            f"/contents?group_id={group_id}",
+            redirect_url,
             "Không đọc được dòng hợp lệ nào. Định dạng chuẩn khi dán từ Excel/Sheet: Content <TAB> URL <TAB> Link sp.",
             "error",
         )
-    tz_offset = request.app.state.settings.timezone_offset_hours
-    start_utc = local_dt_to_utc_iso(schedule_start, tz_offset)
-    try:
-        interval_val = max(0.0, float(interval_hours or 0))
-    except ValueError:
-        interval_val = 0.0
 
     repo = ContentRepository(request.app.state.db)
-    count = repo.bulk_insert_csv(
-        group_id=group_id,
-        rows=rows,
-        start_at_utc=start_utc,
-        interval_hours=interval_val,
-    )
-    sched_note = f" (đã tự động xếp lịch cách nhau {interval_val:g}h)" if start_utc else ""
-    return _redirect_with_flash(
-        f"/contents?group_id={group_id}",
-        f"Đã dán và thêm thành công {count} bài viết vào Content Plan{sched_note}.",
-    )
+    total_inserted = 0
+    for gid in target_groups:
+        total_inserted += repo.bulk_insert_csv(group_id=gid, rows=rows)
+
+    if len(target_groups) == 1:
+        msg = f"Đã dán và thêm thành công {total_inserted} bài viết vào Content Plan."
+    else:
+        msg = f"Đã dán và thêm {len(rows)} bài vào {len(target_groups)} nhóm (tổng {total_inserted} bài viết)."
+    return _redirect_with_flash(redirect_url, msg)
 
 
 @router.post("/contents/import-csv")
