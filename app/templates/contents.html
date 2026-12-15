@@ -79,18 +79,18 @@
   <!-- Group Tabs (Swipeable strip on mobile, wrap on desktop) -->
   <div class="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-slate-200 pb-3 sm:flex-wrap">
     <a
-      href="/contents{{ '?status=' + filter_status if filter_status else '' }}"
+      href="/contents?tab={{ filter_tab }}"
       class="shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-xs font-semibold transition-colors cursor-pointer sm:py-1.5 {{ 'bg-slate-900 text-white' if not filter_group_id else 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100' }}"
     >
       Tất cả ({{ content_stats.total }})
     </a>
     {% for g in groups %}
     <a
-      href="/contents?group_id={{ g.id }}{{ '&status=' + filter_status if filter_status else '' }}"
+      href="/contents?group_id={{ g.id }}&tab={{ filter_tab }}"
       class="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors cursor-pointer sm:py-1.5 {{ 'bg-blue-600 text-white' if filter_group_id == (g.id|string) else 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100' }}"
     >
       <span>{{ g.name }}</span>
-      <span class="font-mono-tech text-[11px] opacity-80">({{ g.scheduled_contents }})</span>
+      <span class="font-mono-tech text-[11px] opacity-80">({{ g.scheduled_contents if filter_tab != 'posted' else g.posted_contents }})</span>
     </a>
     {% endfor %}
     <a
@@ -131,12 +131,44 @@
     </div>
   </div>
 
+  <!-- Chưa đăng / Đã đăng Segmented Tabs -->
+  {% set pending_count = summary.scheduled + summary.processing + summary.error %}
+  {% set group_param = 'group_id=' ~ filter_group_id ~ '&' if filter_group_id else '' %}
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-1">
+      <a
+        href="/contents?{{ group_param }}tab=pending"
+        class="inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer {{ 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-200' if filter_tab == 'pending' else 'text-slate-600 hover:text-slate-900' }}"
+      >
+        <span class="h-2 w-2 rounded-full bg-blue-500"></span>
+        <span>Chưa đăng</span>
+        <span class="rounded-full bg-blue-50 px-2 py-0.5 font-mono-tech text-[11px] text-blue-700">{{ pending_count }}</span>
+      </a>
+      <a
+        href="/contents?{{ group_param }}tab=posted"
+        class="inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer {{ 'bg-white text-emerald-700 shadow-xs ring-1 ring-slate-200' if filter_tab == 'posted' else 'text-slate-600 hover:text-slate-900' }}"
+      >
+        <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+        <span>Đã đăng</span>
+        <span class="rounded-full bg-emerald-50 px-2 py-0.5 font-mono-tech text-[11px] text-emerald-700">{{ summary.posted }}</span>
+      </a>
+      <a
+        href="/contents?{{ group_param }}tab=all"
+        class="inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer {{ 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200' if filter_tab == 'all' else 'text-slate-600 hover:text-slate-900' }}"
+      >
+        <span>Tất cả</span>
+        <span class="rounded-full bg-slate-200/70 px-2 py-0.5 font-mono-tech text-[11px] text-slate-700">{{ summary.total }}</span>
+      </a>
+    </div>
+  </div>
+
   <!-- Filter & Action Toolbar -->
   <div class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 sm:p-4 xl:flex-row xl:items-center xl:justify-between">
     <form method="get" action="/contents" class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
       {% if filter_group_id %}
       <input type="hidden" name="group_id" value="{{ filter_group_id }}" />
       {% endif %}
+      <input type="hidden" name="tab" value="{{ filter_tab }}" />
       <input
         type="search"
         name="q"
@@ -145,25 +177,27 @@
         class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none sm:w-56 sm:py-1.5"
       />
       <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+        {% if filter_tab != 'posted' %}
         <select name="status" onchange="this.form.submit()" class="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm sm:w-auto sm:py-1.5">
-          <option value="">Tất cả trạng thái</option>
+          <option value="">{{ 'Tất cả chưa đăng' if filter_tab == 'pending' else 'Tất cả trạng thái' }}</option>
           <option value="scheduled" {{ 'selected' if filter_status == 'scheduled' }}>Scheduled ({{ summary.scheduled }})</option>
           <option value="processing" {{ 'selected' if filter_status == 'processing' }}>Processing ({{ summary.processing }})</option>
+          {% if filter_tab == 'all' %}
           <option value="posted" {{ 'selected' if filter_status == 'posted' }}>Posted ({{ summary.posted }})</option>
+          {% endif %}
           <option value="error" {{ 'selected' if filter_status == 'error' }}>Error ({{ summary.error }})</option>
         </select>
+        {% endif %}
         <select name="sort" onchange="this.form.submit()" class="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm sm:w-auto sm:py-1.5" aria-label="Sắp xếp bài viết">
           <option value="queue" {{ 'selected' if filter_sort == 'queue' }}>Thứ tự n8n chạy</option>
-          <option value="newest" {{ 'selected' if filter_sort == 'newest' }}>Mới thêm</option>
-          <option value="scheduled_asc" {{ 'selected' if filter_sort == 'scheduled_asc' }}>Lịch: Sớm -> Muộn</option>
-          <option value="scheduled_desc" {{ 'selected' if filter_sort == 'scheduled_desc' }}>Lịch: Muộn -> Sớm</option>
           <option value="posted_desc" {{ 'selected' if filter_sort == 'posted_desc' }}>Ngày đăng gần nhất</option>
+          <option value="newest" {{ 'selected' if filter_sort == 'newest' }}>Mới thêm</option>
         </select>
       </div>
       <div class="flex items-center gap-2">
         <button type="submit" class="min-h-[38px] flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer sm:min-h-0 sm:flex-none">Lọc</button>
-        {% if filter_q or filter_status or filter_sort != 'queue' %}
-        <a href="/contents{{ '?group_id=' + filter_group_id if filter_group_id else '' }}" class="text-xs font-medium text-blue-600 hover:underline">Xóa lọc</a>
+        {% if filter_q or filter_status %}
+        <a href="/contents?{{ group_param }}tab={{ filter_tab }}" class="text-xs font-medium text-blue-600 hover:underline">Xóa lọc</a>
         {% endif %}
       </div>
     </form>
@@ -248,7 +282,7 @@
   </div>
 
   <!-- Pagination Bar (keeps page height compact & fast) -->
-  {% set base_qs = 'sort=' ~ filter_sort ~ '&per_page=' ~ per_page ~ ('&group_id=' ~ filter_group_id if filter_group_id else '') ~ ('&status=' ~ filter_status if filter_status else '') ~ ('&q=' ~ (filter_q | urlencode) if filter_q else '') %}
+  {% set base_qs = 'tab=' ~ filter_tab ~ '&sort=' ~ filter_sort ~ '&per_page=' ~ per_page ~ ('&group_id=' ~ filter_group_id if filter_group_id else '') ~ ('&status=' ~ filter_status if filter_status else '') ~ ('&q=' ~ (filter_q | urlencode) if filter_q else '') %}
   <div class="flex flex-col items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 sm:flex-row">
     <div class="flex flex-wrap items-center gap-2">
       <span>
@@ -258,6 +292,7 @@
       <span class="text-slate-300">|</span>
       <form method="get" action="/contents" class="inline-flex items-center gap-1.5">
         {% if filter_group_id %}<input type="hidden" name="group_id" value="{{ filter_group_id }}" />{% endif %}
+        <input type="hidden" name="tab" value="{{ filter_tab }}" />
         {% if filter_status %}<input type="hidden" name="status" value="{{ filter_status }}" />{% endif %}
         {% if filter_q %}<input type="hidden" name="q" value="{{ filter_q }}" />{% endif %}
         <input type="hidden" name="sort" value="{{ filter_sort }}" />

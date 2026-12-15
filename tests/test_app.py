@@ -284,11 +284,15 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
         follow_redirects=False,
     )
     assert bp.status_code == 303
-    contents_html = client.get("/contents?group_id=1&sort=queue")
+    contents_html = client.get("/contents?group_id=1&tab=pending&sort=queue")
     assert "7706724769898499341" in contents_html.text
     assert "7704879439083064590" in contents_html.text
     assert "1/2" in contents_html.text
     assert "Trang 1 / 1" in contents_html.text
+
+    # Posted tab excludes scheduled posts
+    posted_html = client.get("/contents?group_id=1&tab=posted")
+    assert "7704879439083064590" not in posted_html.text
 
     contents_g2 = client.get("/contents?group_id=2&sort=queue")
     assert "7706724769898499341" in contents_g2.text

@@ -422,9 +422,10 @@ def pages_delete(request: Request, page_pk: int):
 def contents_page(
     request: Request,
     group_id: str = Query(""),
+    tab: str = Query("pending"),
     status: str = Query(""),
     q: str = Query(""),
-    sort: str = Query("queue"),
+    sort: str = Query(""),
     page: int = Query(1, ge=1),
     per_page: int = Query(25, ge=10, le=200),
 ):
@@ -434,9 +435,27 @@ def contents_page(
 
     groups = group_repo.list_groups()
     group_id_int = _parse_optional_int(group_id)
+
+    # Normalize tab ('pending' | 'posted' | 'all')
+    active_tab = tab if tab in ("pending", "posted", "all") else "pending"
+    if status == "posted":
+        active_tab = "posted"
+    elif status in ("scheduled", "processing", "error") and active_tab == "posted":
+        active_tab = "pending"
+
+    tab_statuses: Optional[tuple[str, ...]] = None
+    if not status:
+        if active_tab == "pending":
+            tab_statuses = ("scheduled", "processing", "error")
+        elif active_tab == "posted":
+            tab_statuses = ("posted",)
+
+    effective_sort = sort if sort else ("posted_desc" if active_tab == "posted" else "queue")
+
     total_filtered = content_repo.count_contents(
         group_id=group_id_int,
         status=status or None,
+        statuses=tab_statuses,
         search=q or None,
     )
     total_pages = max(1, (total_filtered + per_page - 1) // per_page)
@@ -446,8 +465,9 @@ def contents_page(
     contents = content_repo.list_contents(
         group_id=group_id_int,
         status=status or None,
+        statuses=tab_statuses,
         search=q or None,
-        sort=sort,
+        sort=effective_sort,
         limit=per_page,
         offset=offset,
     )
@@ -464,9 +484,10 @@ def contents_page(
             summary=content_repo.group_publish_summary(group_id_int),
             next_up_ids=content_repo.get_next_up_ids(group_id_int),
             filter_group_id=group_id,
+            filter_tab=active_tab,
             filter_status=status,
             filter_q=q,
-            filter_sort=sort,
+            filter_sort=effective_sort,
             current_page=current_page,
             per_page=per_page,
             total_filtered=total_filtered,

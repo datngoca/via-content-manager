@@ -25,6 +25,7 @@ class ContentRepository:
         self,
         group_id: Optional[int] = None,
         status: Optional[str] = None,
+        statuses: Optional[tuple[str, ...]] = None,
         search: Optional[str] = None,
     ) -> int:
         query = "SELECT COUNT(*) AS cnt FROM contents c WHERE 1=1"
@@ -35,6 +36,12 @@ class ContentRepository:
         if status and status in VALID_CONTENT_STATUSES:
             query += " AND c.status = ?"
             params.append(status)
+        elif statuses:
+            valid = [s for s in statuses if s in VALID_CONTENT_STATUSES]
+            if valid:
+                placeholders = ",".join("?" for _ in valid)
+                query += f" AND c.status IN ({placeholders})"
+                params.extend(valid)
         if search:
             like = f"%{search.strip()}%"
             query += " AND (c.caption LIKE ? OR c.video_url LIKE ? OR c.video_id LIKE ? OR c.product_links LIKE ? OR c.status_detail LIKE ?)"
@@ -47,6 +54,7 @@ class ContentRepository:
         self,
         group_id: Optional[int] = None,
         status: Optional[str] = None,
+        statuses: Optional[tuple[str, ...]] = None,
         search: Optional[str] = None,
         sort: str = "newest",
         limit: int = 200,
@@ -71,6 +79,12 @@ class ContentRepository:
         if status and status in VALID_CONTENT_STATUSES:
             query += " AND c.status = ?"
             params.append(status)
+        elif statuses:
+            valid = [s for s in statuses if s in VALID_CONTENT_STATUSES]
+            if valid:
+                placeholders = ",".join("?" for _ in valid)
+                query += f" AND c.status IN ({placeholders})"
+                params.extend(valid)
         if search:
             like = f"%{search.strip()}%"
             query += " AND (c.caption LIKE ? OR c.video_url LIKE ? OR c.video_id LIKE ? OR c.product_links LIKE ? OR c.status_detail LIKE ?)"
