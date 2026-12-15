@@ -3,7 +3,7 @@
   <td class="px-2.5 py-2.5 text-xs whitespace-nowrap">
     <span class="inline-block max-w-[125px] truncate rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700" title="{{ item.group_name }}">{{ item.group_name }}</span>
   </td>
-  <td class="max-w-[200px] xl:max-w-[250px] px-2.5 py-2.5">
+  <td class="max-w-[185px] xl:max-w-[230px] px-2.5 py-2.5">
     <div class="line-clamp-2 text-xs font-medium text-slate-900" title="{{ item.caption }}">{{ item.caption or '(Không có caption)' }}</div>
   </td>
   <td class="px-2.5 py-2.5 whitespace-nowrap">
@@ -11,7 +11,7 @@
       href="{{ item.video_url }}"
       target="_blank"
       rel="noopener"
-      class="inline-flex max-w-[155px] items-center gap-1 truncate font-mono-tech text-xs text-blue-600 hover:underline"
+      class="inline-flex max-w-[140px] items-center gap-1 truncate font-mono-tech text-xs text-blue-600 hover:underline"
       title="{{ item.video_url }}"
     >
       <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -21,7 +21,7 @@
     </a>
   </td>
   <!-- Product Links: Display actual product names + clickable links -->
-  <td class="max-w-[200px] xl:max-w-[250px] px-2.5 py-2.5 text-xs">
+  <td class="max-w-[185px] xl:max-w-[230px] px-2.5 py-2.5 text-xs">
     {% if item.product_items %}
     <div class="space-y-1">
       {% for prod in item.product_items[:2] %}
@@ -86,6 +86,23 @@
       <span class="max-w-[130px] truncate text-[10px] text-slate-500" title="{{ item.status_detail }}">{{ item.status_detail }}</span>
       {% endif %}
     </div>
+  </td>
+  <!-- Posted Time (compact GMT+7) -->
+  <td class="px-2.5 py-2.5 font-mono-tech text-[11px] whitespace-nowrap">
+    {% if item.posted_at %}
+      {% set dt_str = item.posted_at | fmt_local_dt %}
+      {% set dt_parts = dt_str.split(' ') %}
+      <div class="font-medium text-emerald-700" title="Thời gian đăng (GMT+7): {{ dt_str }}">
+        {% if dt_parts | length == 2 %}
+          <div>{{ dt_parts[1] }}</div>
+          <div class="text-[10px] text-slate-500">{{ dt_parts[0] }}</div>
+        {% else %}
+          {{ dt_str }}
+        {% endif %}
+      </div>
+    {% else %}
+      <span class="text-slate-400">—</span>
+    {% endif %}
   </td>
   <!-- Actions + Per-row Success/Total Publish Log Badge -->
   <td class="px-2.5 py-2.5 text-right whitespace-nowrap">
