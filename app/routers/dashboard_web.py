@@ -17,6 +17,7 @@ from app.repositories.contents import ContentRepository
 from app.repositories.groups import GroupRepository
 from app.repositories.pages import PageRepository
 from app.repositories.vias import ViaRepository
+from app.services.product_preview import get_or_fetch_product_image
 from app.utils import (
     local_dt_to_utc_iso,
     parse_bulk_contents_tsv,
@@ -668,6 +669,19 @@ def contents_reset(request: Request, content_id: int):
             context={"item": updated},
         )
     return _redirect_with_flash("/contents", f"Đã đặt lại bài #{content_id} về trạng thái scheduled.")
+
+
+@router.get("/api/product-image")
+def fetch_product_image_api(
+    request: Request,
+    url: str = Query(..., min_length=8),
+    fallback: str = Query(""),
+):
+    return get_or_fetch_product_image(
+        db=request.app.state.db,
+        url=url,
+        fallback_video_url=fallback,
+    )
 
 
 @router.get("/contents/{content_id}/logs", response_class=HTMLResponse)

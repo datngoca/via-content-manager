@@ -10,6 +10,11 @@
     csvModal: false,
     editModal: false,
     logsModal: false,
+    imgPreview: { open: false, src: '', title: '', url: '' },
+    openImgPreview(src, title, url) {
+      if (!src) return;
+      this.imgPreview = { open: true, src, title, url };
+    },
     editing: {},
     newContent: { caption: '', video_url: '', product_links: '' },
     bulkPasteText: '',
@@ -73,7 +78,7 @@
       }
     }
   }"
-  @keydown.escape.window="createModal = false; bulkPasteModal = false; csvModal = false; editModal = false; logsModal = false"
+  @keydown.escape.window="createModal = false; bulkPasteModal = false; csvModal = false; editModal = false; logsModal = false; imgPreview.open = false"
   class="space-y-4"
 >
   <!-- Group Tabs (Swipeable strip on mobile, wrap on desktop) -->
@@ -598,6 +603,29 @@
     </div>
   </div>
 
+  <!-- Product Image Zoom Lightbox -->
+  <div x-show="imgPreview.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 p-4" @click="imgPreview.open = false">
+    <div @click.stop class="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <h3 class="truncate text-sm font-semibold text-slate-900" x-text="imgPreview.title || 'Hình ảnh sản phẩm'"></h3>
+        <button type="button" @click="imgPreview.open = false" class="rounded p-1 text-slate-500 hover:bg-slate-100 cursor-pointer" aria-label="Đóng">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="flex max-h-[65dvh] items-center justify-center bg-slate-50 p-4">
+        <img :src="imgPreview.src" :alt="imgPreview.title" class="max-h-[58dvh] w-auto rounded-md object-contain" />
+      </div>
+      <div class="flex items-center justify-between gap-2 border-t border-slate-200 px-4 py-3">
+        <a :href="imgPreview.url" target="_blank" rel="noopener" class="truncate font-mono-tech text-xs text-blue-600 hover:underline" x-text="imgPreview.url"></a>
+        <a :href="imgPreview.url" target="_blank" rel="noopener" class="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer">
+          Mở link SP
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- Publish Logs Modal -->
   <div x-show="logsModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
     <div @click.outside="logsModal = false" class="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
@@ -615,4 +643,67 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Concurrency-limited lazy product image fetcher (max 3 in flight)
+  window._prodImgQueue = [];
+  window._prodImgActive = 0;
+  window._prodImgMemo = {};
+
+  window._runProdImgQueue = function () {
+    while (window._prodImgActive < 3 && window._prodImgQueue.length > 0) {
+      const task = window._prodImgQueue.shift();
+      window._prodImgActive++;
+      task().finally(() => {
+        window._prodImgActive--;
+        window._runProdImgQueue();
+      });
+    }
+  };
+
+  function productThumb(url, fallbackUrl, initialImg, initialStatus) {
+    return {
+      src: initialImg || '',
+      failed: initialStatus === 'not_found',
+      loading: false,
+      init() {
+        if (this.src || this.failed || !url) return;
+        if (window._prodImgMemo[url] !== undefined) {
+          this.src = window._prodImgMemo[url] || '';
+          this.failed = !this.src;
+          return;
+        }
+        const startFetch = () => {
+          this.loading = true;
+          window._prodImgQueue.push(() => {
+            const qs = new URLSearchParams({ url, fallback: fallbackUrl || '' });
+            return fetch(`/api/product-image?${qs.toString()}`)
+              .then(r => r.ok ? r.json() : { image_url: '' })
+              .then(d => {
+                window._prodImgMemo[url] = d.image_url || '';
+                this.src = d.image_url || '';
+                this.failed = !this.src;
+              })
+              .catch(() => { this.failed = true; })
+              .finally(() => { this.loading = false; });
+          });
+          window._runProdImgQueue();
+        };
+        if ('IntersectionObserver' in window) {
+          const io = new IntersectionObserver((entries) => {
+            if (entries.some(e => e.isIntersecting)) {
+              io.disconnect();
+              startFetch();
+            }
+          }, { rootMargin: '120px' });
+          io.observe(this.$el);
+        } else {
+          startFetch();
+        }
+      }
+    };
+  }
+</script>
 {% endblock %}

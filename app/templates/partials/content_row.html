@@ -20,14 +20,36 @@
       <span class="truncate">{{ item.video_id or item.video_url }}</span>
     </a>
   </td>
-  <!-- Product Links: Display actual product names + clickable links -->
-  <td class="max-w-[185px] xl:max-w-[230px] px-2.5 py-2.5 text-xs">
+  <!-- Product Links: Thumbnail + Product Name + Clickable Link -->
+  <td class="max-w-[230px] xl:max-w-[270px] px-2.5 py-2.5 text-xs">
     {% if item.product_items %}
-    <div class="space-y-1">
+    <div class="space-y-1.5">
       {% for prod in item.product_items[:2] %}
-      <div class="flex items-start gap-1.5">
-        <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></span>
-        <div class="min-w-0">
+      <div
+        class="flex items-center gap-2"
+        x-data="productThumb({{ prod.url | tojson | forceescape }}, {{ item.video_url | tojson | forceescape }}, {{ prod.image_url | tojson | forceescape }}, {{ prod.image_status | tojson | forceescape }})"
+      >
+        {% if prod.url %}
+        <button
+          type="button"
+          @click="src ? openImgPreview(src, {{ prod.label | tojson | forceescape }}, {{ prod.url | tojson | forceescape }}) : window.open({{ prod.url | tojson | forceescape }}, '_blank')"
+          class="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 transition-colors hover:border-blue-400 cursor-pointer"
+          :title="src ? 'Bấm để phóng to hình sản phẩm' : 'Mở link sản phẩm'"
+        >
+          <template x-if="src">
+            <img :src="src" alt="{{ prod.label }}" loading="lazy" @error="src = ''; failed = true" class="h-full w-full object-cover" />
+          </template>
+          <template x-if="!src && loading">
+            <span class="h-4 w-4 animate-pulse rounded bg-slate-200"></span>
+          </template>
+          <template x-if="!src && !loading">
+            <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+            </svg>
+          </template>
+        </button>
+        {% endif %}
+        <div class="min-w-0 flex-1">
           {% if prod.url %}
           <a
             href="{{ prod.url }}"

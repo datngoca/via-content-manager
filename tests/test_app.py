@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+from app.services.product_preview import extract_product_image_from_html, is_safe_public_url
 from app.utils import (
     extract_tiktok_video_id,
     local_dt_to_utc_iso,
@@ -73,6 +74,12 @@ def test_utils_helpers():
 
     assert local_dt_to_utc_iso("2026-12-14T15:00", tz_offset_hours=7) == "2026-12-14T08:00:00Z"
     assert utc_iso_to_local_display("2026-12-14T08:00:00Z", tz_offset_hours=7) == "14/12/2026 15:00"
+
+    assert extract_product_image_from_html('<meta property="og:image" content="https://cdn.example.com/a.jpg">') == "https://cdn.example.com/a.jpg"
+    assert extract_product_image_from_html('data-old-hires="https://m.media-amazon.com/images/I/61abc._AC_SL1500_.jpg"') == "https://m.media-amazon.com/images/I/61abc._AC_SL1500_.jpg"
+    assert is_safe_public_url("http://127.0.0.1:8000/secret") is False
+    assert is_safe_public_url("http://localhost/test") is False
+    assert is_safe_public_url("http://192.168.1.1/admin") is False
 
 
 def test_health_and_auth_guards(client: TestClient):

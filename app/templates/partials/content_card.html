@@ -58,12 +58,30 @@
     </div>
   </div>
 
-  <!-- Product Links -->
+  <!-- Product Links with Thumbnail -->
   {% if item.product_items %}
-  <div class="rounded-md border border-slate-100 bg-slate-50/80 px-2.5 py-2 space-y-1 text-xs">
+  <div class="rounded-md border border-slate-100 bg-slate-50/80 px-2.5 py-2 space-y-2 text-xs">
     {% for prod in item.product_items[:2] %}
-    <div class="flex items-start gap-1.5">
-      <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></span>
+    <div
+      class="flex items-center gap-2.5"
+      x-data="productThumb({{ prod.url | tojson | forceescape }}, {{ item.video_url | tojson | forceescape }}, {{ prod.image_url | tojson | forceescape }}, {{ prod.image_status | tojson | forceescape }})"
+    >
+      {% if prod.url %}
+      <button
+        type="button"
+        @click="src ? openImgPreview(src, {{ prod.label | tojson | forceescape }}, {{ prod.url | tojson | forceescape }}) : window.open({{ prod.url | tojson | forceescape }}, '_blank')"
+        class="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white cursor-pointer"
+      >
+        <template x-if="src">
+          <img :src="src" alt="{{ prod.label }}" loading="lazy" @error="src = ''; failed = true" class="h-full w-full object-cover" />
+        </template>
+        <template x-if="!src">
+          <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+        </template>
+      </button>
+      {% endif %}
       <div class="min-w-0 flex-1">
         {% if prod.url %}
         <a href="{{ prod.url }}" target="_blank" rel="noopener" class="line-clamp-1 font-medium text-slate-800 hover:text-blue-600 hover:underline">{{ prod.label }}</a>

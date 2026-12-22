@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from app.database import Database
+from app.services.product_preview import get_cached_images_map
 from app.utils import (
     extract_tiktok_video_id,
     parse_product_items,
@@ -118,9 +119,21 @@ class ContentRepository:
 
         with self.db.connect() as conn:
             rows = [dict(r) for r in conn.execute(query, params).fetchall()]
+            all_urls: list[str] = []
             for row in rows:
                 row["product_links_list"] = split_product_links(row.get("product_links", ""))
-                row["product_items"] = parse_product_items(row.get("product_links", ""))
+                items = parse_product_items(row.get("product_links", ""))
+                row["product_items"] = items
+                for prod in items:
+                    if prod.get("url"):
+                        all_urls.append(prod["url"])
+
+            cached = get_cached_images_map(self.db, all_urls)
+            for row in rows:
+                for prod in row["product_items"]:
+                    info = cached.get(prod.get("url", ""))
+                    prod["image_url"] = info["image_url"] if info else ""
+                    prod["image_status"] = info["status"] if info else ""
             return rows
 
     def get_by_id(self, content_id: int) -> Optional[dict[str, Any]]:
@@ -144,7 +157,13 @@ class ContentRepository:
                 return None
             data = dict(row)
             data["product_links_list"] = split_product_links(data.get("product_links", ""))
-            data["product_items"] = parse_product_items(data.get("product_links", ""))
+            items = parse_product_items(data.get("product_links", ""))
+            cached = get_cached_images_map(self.db, [p["url"] for p in items if p.get("url")])
+            for prod in items:
+                info = cached.get(prod.get("url", ""))
+                prod["image_url"] = info["image_url"] if info else ""
+                prod["image_status"] = info["status"] if info else ""
+            data["product_items"] = items
             return data
 
     def create(
