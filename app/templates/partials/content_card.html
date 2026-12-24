@@ -1,7 +1,18 @@
-<article id="content-card-{{ item.id }}" class="rounded-lg border border-slate-200 bg-white p-3.5 shadow-xs space-y-2.5">
-  <!-- Header row: ID + Group + Status + n8n #1 badge -->
+<article
+  id="content-card-{{ item.id }}"
+  class="rounded-lg border p-3.5 shadow-xs space-y-2.5 transition-colors"
+  :class="selectedIds.includes({{ item.id }}) ? 'border-blue-400 bg-blue-50/40' : 'border-slate-200 bg-white'"
+>
+  <!-- Header row: Checkbox + ID + Group + Status + n8n #1 badge -->
   <div class="flex flex-wrap items-center justify-between gap-1.5">
     <div class="flex flex-wrap items-center gap-1.5">
+      <input
+        type="checkbox"
+        :checked="selectedIds.includes({{ item.id }})"
+        @click="toggleRowSelect({{ item.id }}, {{ row_idx | default(0) }}, $event)"
+        aria-label="Chọn bài viết #{{ item.id }}"
+        class="h-4 w-4 rounded border-slate-300 text-blue-600 cursor-pointer"
+      />
       <span class="font-mono-tech text-xs font-semibold text-slate-500">#{{ item.id }}</span>
       <span class="inline-flex rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">{{ item.group_name }}</span>
       {% if item.status == 'scheduled' %}
@@ -149,11 +160,16 @@
     >
       Sửa / Lịch
     </button>
-    <form method="post" action="/contents/{{ item.id }}/delete" onsubmit="return confirm('Xóa bài viết #{{ item.id }}?')">
-      <input type="hidden" name="group_id" value="{{ filter_group_id or '' }}" />
-      <button type="submit" class="min-h-[38px] rounded-md border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer">
-        Xóa
-      </button>
-    </form>
+    <button
+      type="button"
+      hx-post="/contents/{{ item.id }}/delete"
+      hx-confirm="Xóa bài viết #{{ item.id }}?"
+      hx-target="#content-card-{{ item.id }}"
+      hx-swap="delete"
+      @htmx:after-request="selectedIds = selectedIds.filter(x => x !== {{ item.id }}); pageItemIds = pageItemIds.filter(x => x !== {{ item.id }}); showToast('Đã xóa bài #{{ item.id }}')"
+      class="min-h-[38px] rounded-md border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
+    >
+      Xóa
+    </button>
   </div>
 </article>

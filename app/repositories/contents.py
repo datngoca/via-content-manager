@@ -414,6 +414,15 @@ class ContentRepository:
             cur = conn.execute("DELETE FROM contents WHERE id = ?", (content_id,))
             return cur.rowcount > 0
 
+    def bulk_delete(self, content_ids: list[int]) -> int:
+        clean_ids = list({int(cid) for cid in content_ids if int(cid) > 0})
+        if not clean_ids:
+            return 0
+        placeholders = ",".join("?" for _ in clean_ids)
+        with self.db.transaction(immediate=True) as conn:
+            cur = conn.execute(f"DELETE FROM contents WHERE id IN ({placeholders})", clean_ids)
+            return cur.rowcount
+
     def get_publish_logs(self, content_id: int) -> list[dict[str, Any]]:
         with self.db.connect() as conn:
             rows = conn.execute(

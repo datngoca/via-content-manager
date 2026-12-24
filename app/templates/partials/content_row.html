@@ -1,4 +1,17 @@
-<tr id="content-row-{{ item.id }}" class="hover:bg-slate-50/80 transition-colors">
+<tr
+  id="content-row-{{ item.id }}"
+  class="transition-colors"
+  :class="selectedIds.includes({{ item.id }}) ? 'bg-blue-50/70' : 'hover:bg-slate-50/80'"
+>
+  <td class="w-9 px-2.5 py-2.5 text-center">
+    <input
+      type="checkbox"
+      :checked="selectedIds.includes({{ item.id }})"
+      @click="toggleRowSelect({{ item.id }}, {{ row_idx | default(0) }}, $event)"
+      aria-label="Chọn bài viết #{{ item.id }}"
+      class="h-4 w-4 rounded border-slate-300 text-blue-600 cursor-pointer"
+    />
+  </td>
   <td class="px-2.5 py-2.5 font-mono-tech text-xs text-slate-500 whitespace-nowrap">#{{ item.id }}</td>
   <td class="px-2.5 py-2.5 text-xs whitespace-nowrap">
     <span class="inline-block max-w-[125px] truncate rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700" title="{{ item.group_name }}">{{ item.group_name }}</span>
@@ -188,10 +201,15 @@
         @click="openEdit({{ item | tojson | forceescape }}, '{{ item.scheduled_at | to_local_input_dt }}')"
         class="px-1 text-xs font-medium text-slate-700 hover:text-blue-600 cursor-pointer"
       >Sửa</button>
-      <form method="post" action="/contents/{{ item.id }}/delete" onsubmit="return confirm('Xóa bài viết #{{ item.id }}?')" class="inline">
-        <input type="hidden" name="group_id" value="{{ filter_group_id or '' }}" />
-        <button type="submit" class="px-1 text-xs font-medium text-rose-600 hover:underline cursor-pointer">Xóa</button>
-      </form>
+      <button
+        type="button"
+        hx-post="/contents/{{ item.id }}/delete"
+        hx-confirm="Xóa bài viết #{{ item.id }}?"
+        hx-target="#content-row-{{ item.id }}"
+        hx-swap="delete"
+        @htmx:after-request="selectedIds = selectedIds.filter(x => x !== {{ item.id }}); pageItemIds = pageItemIds.filter(x => x !== {{ item.id }}); showToast('Đã xóa bài #{{ item.id }}')"
+        class="px-1 text-xs font-medium text-rose-600 hover:underline cursor-pointer"
+      >Xóa</button>
     </div>
   </td>
 </tr>

@@ -324,3 +324,13 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
     assert n_prio.status_code == 200
     assert n_prio.json()["item"]["id"] == 4
     assert n_prio.json()["item"]["priority"] >= 1
+
+    # 12. Zero-reload HTMX single delete & Bulk delete
+    del_single = client.post("/contents/3/delete", headers={"HX-Request": "true"})
+    assert del_single.status_code == 200
+    assert del_single.text == ""
+
+    del_bulk = client.post("/contents/bulk-delete", json={"ids": [4, 5]})
+    assert del_bulk.status_code == 200
+    assert del_bulk.json()["ok"] is True
+    assert del_bulk.json()["deleted"] == 2

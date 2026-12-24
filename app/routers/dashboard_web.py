@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.auth import require_admin_redirect
@@ -696,12 +696,28 @@ def contents_logs_partial(request: Request, content_id: int):
     )
 
 
-@router.post("/contents/{content_id}/delete")
+@router.post("/contents/{content_id}/delete", response_class=HTMLResponse)
 def contents_delete(request: Request, content_id: int, group_id: str = Form("")):
     repo = ContentRepository(request.app.state.db)
     repo.delete(content_id)
+    if request.headers.get("HX-Request") == "true":
+        return HTMLResponse("")
     target = f"/contents?group_id={group_id}" if group_id else "/contents"
     return _redirect_with_flash(target, f"Đã xóa bài viết #{content_id}.")
+
+
+@router.post("/contents/bulk-delete")
+def contents_bulk_delete(request: Request, payload: dict = Body(...)):
+    raw_ids = payload.get("ids") or []
+    ids: list[int] = []
+    for v in raw_ids:
+        try:
+            ids.append(int(v))
+        except (TypeError, ValueError):
+            continue
+    repo = ContentRepository(request.app.state.db)
+    deleted = repo.bulk_delete(ids)
+    return {"ok": True, "deleted": deleted}
 
 
 # ---------------------------------------------------------------------------
