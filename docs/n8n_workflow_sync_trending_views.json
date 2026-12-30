@@ -1,0 +1,299 @@
+{
+  "name": "[ViaOps] Tự động Quét View Reels & Cập nhật Bài Trend",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 4
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "Chạy mỗi 4 giờ",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -760,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-base-url",
+              "name": "viaops_url",
+              "value": "http://129.221.132.210:8000",
+              "type": "string"
+            },
+            {
+              "id": "cfg-api-key",
+              "name": "viaops_api_key",
+              "value": "THAY_BANG_N8N_API_KEY_TRONG_FILE_ENV",
+              "type": "string"
+            },
+            {
+              "id": "cfg-fb-token",
+              "name": "fb_user_access_token",
+              "value": "THAY_BANG_USER_ACCESS_TOKEN_CUA_VIA",
+              "type": "string"
+            },
+            {
+              "id": "cfg-days",
+              "name": "lookback_days",
+              "value": 30,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-config",
+      "name": "Cấu hình (Sửa 2 Key tại đây)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -520,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.viaops_url }}/api/n8n/posts-for-metrics?days={{ $json.lookback_days }}&limit=500",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $json.viaops_api_key }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-get-posts",
+      "name": "1. Lấy danh sách bài từ ViaOps",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/v21.0/me/accounts?fields=id,name,access_token&limit=200&access_token={{ $json.fb_user_access_token }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-get-fb-tokens",
+      "name": "2. Lấy Page Token từ Facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -240,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "node-merge",
+      "name": "Gộp dữ liệu",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        20,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const postsResp = $('1. Lấy danh sách bài từ ViaOps').first().json;\nconst fbResp = $('2. Lấy Page Token từ Facebook').first().json;\n\nconst posts = postsResp.posts || [];\nconst fbAccounts = fbResp.data || [];\n\nconst tokenByPageId = {};\nfor (const acc of fbAccounts) {\n  if (acc.id && acc.access_token) {\n    tokenByPageId[String(acc.id)] = acc.access_token;\n  }\n}\n\nconst out = [];\nfor (const p of posts) {\n  const pageId = String(p.page_id || '');\n  const token = tokenByPageId[pageId];\n  if (!token || !p.fb_post_id) continue;\n  out.push({\n    json: {\n      publish_log_id: p.publish_log_id,\n      fb_post_id: String(p.fb_post_id),\n      page_id: pageId,\n      page_name: p.page_name || '',\n      page_access_token: token\n    }\n  });\n}\n\nreturn out;"
+      },
+      "id": "node-match-tokens",
+      "name": "3. Ghép Token từng Page vào Bài viết",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/v21.0/{{ $json.fb_post_id }}?fields=id,views,likes.summary(true),comments.summary(true),shares,video_insights.metric(total_video_views,blue_reels_play_count)&access_token={{ $json.page_access_token }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 800
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "node-fetch-fb-metrics",
+      "name": "4. Quét View & Tương tác Facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        240
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const matched = $('3. Ghép Token từng Page vào Bài viết').all();\nconst results = $input.all();\nconst items = [];\n\nfor (let i = 0; i < results.length; i++) {\n  const fb = results[i].json || {};\n  const src = (matched[i] && matched[i].json) ? matched[i].json : {};\n  if (fb.error || !src.publish_log_id) continue;\n\n  let views = Number(fb.views || 0);\n  const insights = fb.video_insights?.data || [];\n  for (const metric of insights) {\n    const val = metric?.values?.[0]?.value;\n    if (typeof val === 'number' && val > views) {\n      views = val;\n    }\n  }\n\n  const likes = Number(fb.likes?.summary?.total_count || 0);\n  const comments = Number(fb.comments?.summary?.total_count || 0);\n  const shares = Number(fb.shares?.count || 0);\n\n  items.push({\n    publish_log_id: src.publish_log_id,\n    fb_post_id: src.fb_post_id,\n    page_id: src.page_id,\n    views,\n    likes,\n    comments,\n    shares\n  });\n}\n\nreturn [{ json: { items } }];"
+      },
+      "id": "node-aggregate",
+      "name": "5. Đóng gói Batch Metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Cấu hình (Sửa 2 Key tại đây)').first().json.viaops_url }}/api/n8n/post-metrics",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $('Cấu hình (Sửa 2 Key tại đây)').first().json.viaops_api_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-push-viaops",
+      "name": "6. Đẩy View & Trend về ViaOps",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Chạy mỗi 4 giờ": {
+      "main": [
+        [
+          {
+            "node": "Cấu hình (Sửa 2 Key tại đây)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cấu hình (Sửa 2 Key tại đây)": {
+      "main": [
+        [
+          {
+            "node": "1. Lấy danh sách bài từ ViaOps",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "2. Lấy Page Token từ Facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Lấy danh sách bài từ ViaOps": {
+      "main": [
+        [
+          {
+            "node": "Gộp dữ liệu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Lấy Page Token từ Facebook": {
+      "main": [
+        [
+          {
+            "node": "Gộp dữ liệu",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Gộp dữ liệu": {
+      "main": [
+        [
+          {
+            "node": "3. Ghép Token từng Page vào Bài viết",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Ghép Token từng Page vào Bài viết": {
+      "main": [
+        [
+          {
+            "node": "4. Quét View & Tương tác Facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Quét View & Tương tác Facebook": {
+      "main": [
+        [
+          {
+            "node": "5. Đóng gói Batch Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Đóng gói Batch Metrics": {
+      "main": [
+        [
+          {
+            "node": "6. Đẩy View & Trend về ViaOps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  }
+}
