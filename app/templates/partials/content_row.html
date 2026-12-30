@@ -117,8 +117,18 @@
       <span class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
         Ưu tiên
       </span>
+      {% endif %}
+
+      {% if item.failed_logs and item.failed_logs > 0 %}
+      <span class="max-w-[165px] truncate rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 border border-rose-200" title="{{ item.latest_error or item.status_detail }}">
+        Lỗi {{ item.failed_logs }} Page{% if item.latest_error %}: {{ item.latest_error }}{% endif %}
+      </span>
+      {% elif item.status == 'processing' %}
+      <span class="max-w-[165px] truncate text-[10px] font-medium text-amber-700" title="n8n đang chạy hoặc bị kẹt — bấm Đăng lại nếu quá lâu">
+        Đang khóa bởi n8n
+      </span>
       {% elif item.status_detail %}
-      <span class="max-w-[130px] truncate text-[10px] text-slate-500" title="{{ item.status_detail }}">{{ item.status_detail }}</span>
+      <span class="max-w-[150px] truncate text-[10px] text-slate-500" title="{{ item.status_detail }}">{{ item.status_detail }}</span>
       {% endif %}
     </div>
   </td>

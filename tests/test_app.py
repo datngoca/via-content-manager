@@ -301,6 +301,11 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
     posted_html = client.get("/contents?group_id=1&tab=posted")
     assert "7704879439083064590" not in posted_html.text
 
+    # Error tab surfaces posts with failed publish_logs (e.g. content #1 had 1 failed page)
+    error_html = client.get("/contents?group_id=1&tab=error")
+    assert error_html.status_code == 200
+    assert "Token expired" in error_html.text
+
     contents_g2 = client.get("/contents?group_id=2&sort=queue")
     assert "7706724769898499341" in contents_g2.text
     assert "7704879439083064590" in contents_g2.text

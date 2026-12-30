@@ -70,18 +70,18 @@
   </div>
 
   <!-- Error Queue -->
-  <div class="rounded-lg border {{ 'border-rose-200 bg-rose-50/40' if content_stats.error > 0 else 'border-slate-200 bg-white' }} p-4">
+  <div class="rounded-lg border {{ 'border-rose-200 bg-rose-50/40' if content_stats.issues_count > 0 else 'border-slate-200 bg-white' }} p-4">
     <div class="flex items-center justify-between">
-      <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Bài lỗi cần xử lý</span>
-      <a href="/contents?status=error" class="text-xs font-medium text-rose-600 hover:underline">Mở danh sách</a>
+      <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Có lỗi / Kẹt n8n</span>
+      <a href="/contents?tab=error" class="text-xs font-medium text-rose-600 hover:underline">Mở danh sách</a>
     </div>
     <div class="mt-2 flex items-baseline gap-2">
-      <span class="font-mono-tech text-2xl font-bold {{ 'text-rose-600' if content_stats.error > 0 else 'text-slate-900' }}">{{ content_stats.error }}</span>
+      <span class="font-mono-tech text-2xl font-bold {{ 'text-rose-600' if content_stats.issues_count > 0 else 'text-slate-900' }}">{{ content_stats.issues_count }}</span>
       <span class="text-xs text-slate-500">tổng đã đăng: {{ content_stats.posted }}</span>
     </div>
     <div class="mt-3 text-xs text-slate-600">
-      {% if content_stats.error > 0 %}
-      Có bài lỗi — có thể đặt lại <span class="font-mono-tech font-semibold">scheduled</span> 1 click.
+      {% if content_stats.issues_count > 0 %}
+      Gồm bài lỗi Page &amp; bài kẹt <span class="font-mono-tech">processing</span> — bấm Mở danh sách để xem.
       {% else %}
       Không có bài lỗi trong hệ thống.
       {% endif %}

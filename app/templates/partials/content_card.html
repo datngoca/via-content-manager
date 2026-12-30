@@ -122,7 +122,13 @@
         <span class="font-mono-tech text-emerald-700">Đăng: {{ item.posted_at | fmt_local_dt }}</span>
       {% endif %}
     </div>
-    {% if item.status_detail %}
+    {% if item.failed_logs and item.failed_logs > 0 %}
+    <span class="truncate rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700 border border-rose-200">
+      Lỗi {{ item.failed_logs }} Page{% if item.latest_error %}: {{ item.latest_error }}{% endif %}
+    </span>
+    {% elif item.status == 'processing' %}
+    <span class="text-[11px] font-medium text-amber-700">Đang khóa bởi n8n</span>
+    {% elif item.status_detail %}
     <span class="truncate text-[11px] text-slate-500">{{ item.status_detail }}</span>
     {% endif %}
   </div>

@@ -27,6 +27,7 @@ class ContentRepository:
         group_id: Optional[int] = None,
         status: Optional[str] = None,
         statuses: Optional[tuple[str, ...]] = None,
+        has_issues: bool = False,
         search: Optional[str] = None,
     ) -> int:
         query = "SELECT COUNT(*) AS cnt FROM contents c WHERE 1=1"
@@ -34,7 +35,12 @@ class ContentRepository:
         if group_id is not None:
             query += " AND c.group_id = ?"
             params.append(group_id)
-        if status and status in VALID_CONTENT_STATUSES:
+        if has_issues:
+            query += (
+                " AND (c.status IN ('error', 'processing') "
+                "OR EXISTS (SELECT 1 FROM publish_logs pl WHERE pl.content_id = c.id AND pl.status = 'failed'))"
+            )
+        elif status and status in VALID_CONTENT_STATUSES:
             query += " AND c.status = ?"
             params.append(status)
         elif statuses:
@@ -56,6 +62,7 @@ class ContentRepository:
         group_id: Optional[int] = None,
         status: Optional[str] = None,
         statuses: Optional[tuple[str, ...]] = None,
+        has_issues: bool = False,
         search: Optional[str] = None,
         sort: str = "newest",
         limit: int = 200,
@@ -68,7 +75,10 @@ class ContentRepository:
                 g.slug AS group_slug,
                 (SELECT COUNT(*) FROM publish_logs pl WHERE pl.content_id = c.id) AS total_logs,
                 (SELECT COUNT(*) FROM publish_logs pl WHERE pl.content_id = c.id AND pl.status = 'success') AS success_logs,
-                (SELECT COUNT(*) FROM publish_logs pl WHERE pl.content_id = c.id AND pl.status = 'failed') AS failed_logs
+                (SELECT COUNT(*) FROM publish_logs pl WHERE pl.content_id = c.id AND pl.status = 'failed') AS failed_logs,
+                (SELECT pl.error_message FROM publish_logs pl
+                 WHERE pl.content_id = c.id AND pl.status = 'failed' AND pl.error_message != ''
+                 ORDER BY pl.id DESC LIMIT 1) AS latest_error
             FROM contents c
             JOIN groups g ON g.id = c.group_id
             WHERE 1=1
@@ -77,7 +87,12 @@ class ContentRepository:
         if group_id is not None:
             query += " AND c.group_id = ?"
             params.append(group_id)
-        if status and status in VALID_CONTENT_STATUSES:
+        if has_issues:
+            query += (
+                " AND (c.status IN ('error', 'processing') "
+                "OR EXISTS (SELECT 1 FROM publish_logs pl WHERE pl.content_id = c.id AND pl.status = 'failed'))"
+            )
+        elif status and status in VALID_CONTENT_STATUSES:
             query += " AND c.status = ?"
             params.append(status)
         elif statuses:
@@ -383,7 +398,10 @@ class ContentRepository:
                     COALESCE(SUM(CASE WHEN status = 'scheduled' THEN 1 ELSE 0 END), 0) AS scheduled,
                     COALESCE(SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END), 0) AS processing,
                     COALESCE(SUM(CASE WHEN status = 'posted' THEN 1 ELSE 0 END), 0) AS posted,
-                    COALESCE(SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END), 0) AS error
+                    COALESCE(SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END), 0) AS error,
+                    COALESCE(SUM(CASE WHEN status IN ('error', 'processing')
+                        OR EXISTS (SELECT 1 FROM publish_logs pl WHERE pl.content_id = contents.id AND pl.status = 'failed')
+                        THEN 1 ELSE 0 END), 0) AS issues_count
                 FROM contents
                 {where_c}
                 """,
@@ -640,6 +658,9 @@ class ContentRepository:
                     COALESCE(SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END), 0) AS processing,
                     COALESCE(SUM(CASE WHEN status = 'posted' THEN 1 ELSE 0 END), 0) AS posted,
                     COALESCE(SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END), 0) AS error,
+                    COALESCE(SUM(CASE WHEN status IN ('error', 'processing')
+                        OR EXISTS (SELECT 1 FROM publish_logs pl WHERE pl.content_id = contents.id AND pl.status = 'failed')
+                        THEN 1 ELSE 0 END), 0) AS issues_count,
                     COALESCE(SUM(CASE WHEN status = 'posted' AND posted_at >= ? AND posted_at < ? THEN 1 ELSE 0 END), 0) AS posted_today
                 FROM contents
                 """,

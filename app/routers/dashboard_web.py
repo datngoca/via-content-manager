@@ -77,7 +77,7 @@ def dashboard_page(request: Request):
             page_stats=page_repo.stats(),
             content_stats=content_repo.stats(settings.timezone_offset_hours),
             groups=group_repo.list_groups(),
-            error_contents=content_repo.list_contents(status="error", limit=8),
+            error_contents=content_repo.list_contents(has_issues=True, sort="newest", limit=8),
             recent_logs=content_repo.recent_logs(limit=10),
         ),
     )
@@ -437,26 +437,32 @@ def contents_page(
     groups = group_repo.list_groups()
     group_id_int = _parse_optional_int(group_id)
 
-    # Normalize tab ('pending' | 'posted' | 'all')
-    active_tab = tab if tab in ("pending", "posted", "all") else "pending"
+    # Normalize tab ('pending' | 'posted' | 'error' | 'all')
+    active_tab = tab if tab in ("pending", "posted", "error", "all") else "pending"
     if status == "posted":
         active_tab = "posted"
-    elif status in ("scheduled", "processing", "error") and active_tab == "posted":
+    elif status == "error":
+        active_tab = "error"
+    elif status in ("scheduled", "processing") and active_tab == "posted":
         active_tab = "pending"
 
     tab_statuses: Optional[tuple[str, ...]] = None
-    if not status:
+    has_issues = False
+    if active_tab == "error" and not status:
+        has_issues = True
+    elif not status:
         if active_tab == "pending":
             tab_statuses = ("scheduled", "processing", "error")
         elif active_tab == "posted":
             tab_statuses = ("posted",)
 
-    effective_sort = sort if sort else ("posted_desc" if active_tab == "posted" else "queue")
+    effective_sort = sort if sort else ("posted_desc" if active_tab in ("posted", "error") else "queue")
 
     total_filtered = content_repo.count_contents(
         group_id=group_id_int,
         status=status or None,
         statuses=tab_statuses,
+        has_issues=has_issues,
         search=q or None,
     )
     total_pages = max(1, (total_filtered + per_page - 1) // per_page)
@@ -467,6 +473,7 @@ def contents_page(
         group_id=group_id_int,
         status=status or None,
         statuses=tab_statuses,
+        has_issues=has_issues,
         search=q or None,
         sort=effective_sort,
         limit=per_page,

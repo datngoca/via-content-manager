@@ -163,6 +163,7 @@
     </a>
   </div>
 
+  {% set group_param = 'group_id=' ~ filter_group_id ~ '&' if filter_group_id else '' %}
   <!-- Publish & Schedule Summary Strip -->
   <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
     <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
@@ -177,10 +178,10 @@
       <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Bài đã đăng</div>
       <div class="mt-1 font-mono-tech text-lg font-bold text-emerald-700">{{ summary.posted }}</div>
     </div>
-    <div class="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5">
-      <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Bài lỗi</div>
-      <div class="mt-1 font-mono-tech text-lg font-bold {{ 'text-rose-600' if summary.error > 0 else 'text-slate-400' }}">{{ summary.error }}</div>
-    </div>
+    <a href="/contents?{{ group_param }}tab=error" class="rounded-lg border {{ 'border-rose-200 bg-rose-50/50 hover:bg-rose-50' if summary.issues_count > 0 else 'border-slate-200 bg-white' }} px-3.5 py-2.5 transition-colors cursor-pointer">
+      <div class="text-[11px] font-semibold uppercase tracking-wide {{ 'text-rose-700' if summary.issues_count > 0 else 'text-slate-500' }}">Có lỗi / Kẹt</div>
+      <div class="mt-1 font-mono-tech text-lg font-bold {{ 'text-rose-600' if summary.issues_count > 0 else 'text-slate-400' }}">{{ summary.issues_count }}</div>
+    </a>
     <div class="col-span-2 rounded-lg border border-emerald-200 bg-emerald-50/50 px-3.5 py-2.5 sm:col-span-1">
       <div class="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Log đăng Page thành công</div>
       <div class="mt-1 flex items-baseline gap-2">
@@ -193,9 +194,8 @@
     </div>
   </div>
 
-  <!-- Chưa đăng / Đã đăng Segmented Tabs -->
+  <!-- Chưa đăng / Đã đăng / Có lỗi Segmented Tabs -->
   {% set pending_count = summary.scheduled + summary.processing + summary.error %}
-  {% set group_param = 'group_id=' ~ filter_group_id ~ '&' if filter_group_id else '' %}
   <div class="flex flex-wrap items-center justify-between gap-2">
     <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-1">
       <a
@@ -213,6 +213,14 @@
         <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
         <span>Đã đăng</span>
         <span class="rounded-full bg-emerald-50 px-2 py-0.5 font-mono-tech text-[11px] text-emerald-700">{{ summary.posted }}</span>
+      </a>
+      <a
+        href="/contents?{{ group_param }}tab=error"
+        class="inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer {{ 'bg-white text-rose-700 shadow-xs ring-1 ring-rose-200' if filter_tab == 'error' else 'text-slate-600 hover:text-slate-900' }}"
+      >
+        <span class="h-2 w-2 rounded-full {{ 'bg-rose-500' if summary.issues_count > 0 else 'bg-slate-300' }}"></span>
+        <span>Có lỗi</span>
+        <span class="rounded-full {{ 'bg-rose-100 text-rose-700' if summary.issues_count > 0 else 'bg-slate-200/70 text-slate-600' }} px-2 py-0.5 font-mono-tech text-[11px]">{{ summary.issues_count }}</span>
       </a>
       <a
         href="/contents?{{ group_param }}tab=all"
