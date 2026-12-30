@@ -339,3 +339,54 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
     assert del_bulk.status_code == 200
     assert del_bulk.json()["ok"] is True
     assert del_bulk.json()["deleted"] == 2
+
+    # 13. n8n Post Metrics & Trending Analytics (/analytics)
+    pfm = client.get("/api/n8n/posts-for-metrics?days=30", headers=headers)
+    assert pfm.status_code == 200
+    assert pfm.json()["count"] >= 1
+    first_post = pfm.json()["posts"][0]
+    assert first_post["fb_post_id"] == "104800001_555"
+
+    # First metrics sync: 10,000 views
+    pm1 = client.post(
+        "/api/n8n/post-metrics",
+        headers=headers,
+        json={
+            "items": [
+                {
+                    "fb_post_id": "104800001_555",
+                    "views": 10000,
+                    "likes": 450,
+                    "comments": 32,
+                    "shares": 120,
+                }
+            ]
+        },
+    )
+    assert pm1.status_code == 200
+    assert pm1.json()["updated"] == 1
+
+    # Second metrics sync: 25,000 views -> delta = +15,000
+    pm2 = client.post(
+        "/api/n8n/post-metrics",
+        headers=headers,
+        json={
+            "items": [
+                {
+                    "fb_post_id": "104800001_555",
+                    "views": 25000,
+                    "likes": 900,
+                    "comments": 60,
+                    "shares": 250,
+                }
+            ]
+        },
+    )
+    assert pm2.status_code == 200
+    assert pm2.json()["updated"] == 1
+
+    analytics_html = client.get("/analytics?trend_min=5000")
+    assert analytics_html.status_code == 200
+    assert "25,000" in analytics_html.text
+    assert "+15,000" in analytics_html.text
+    assert "TREND" in analytics_html.text

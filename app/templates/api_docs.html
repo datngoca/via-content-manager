@@ -65,5 +65,35 @@
   "append_note": true
 }</pre>
   </div>
+
+  <!-- Endpoint 5 -->
+  <div id="post-metrics" class="rounded-lg border border-slate-200 bg-white p-5 space-y-2">
+    <div class="flex items-center gap-2">
+      <span class="rounded bg-emerald-100 px-2 py-0.5 font-mono-tech text-xs font-bold text-emerald-800">GET</span>
+      <code class="break-all font-mono-tech text-xs font-semibold text-slate-900">{{ base_url }}/api/n8n/posts-for-metrics?days=30&amp;limit=200</code>
+    </div>
+    <p class="text-xs text-slate-600">Lấy danh sách các bài đã đăng thành công (kèm <span class="font-mono-tech">publish_log_id</span>, <span class="font-mono-tech">fb_post_id</span>, <span class="font-mono-tech">post_url</span>, <span class="font-mono-tech">page_id</span>, <span class="font-mono-tech">via_name</span>) để workflow n8n đi quét View/Like/Comment/Share trên Facebook. Hỗ trợ lọc <span class="font-mono-tech">via</span>, <span class="font-mono-tech">group</span>, <span class="font-mono-tech">page_id</span>.</p>
+  </div>
+
+  <!-- Endpoint 6 -->
+  <div class="rounded-lg border border-slate-200 bg-white p-5 space-y-2">
+    <div class="flex items-center gap-2">
+      <span class="rounded bg-blue-100 px-2 py-0.5 font-mono-tech text-xs font-bold text-blue-800">POST</span>
+      <code class="break-all font-mono-tech text-xs font-semibold text-slate-900">{{ base_url }}/api/n8n/post-metrics</code>
+    </div>
+    <p class="text-xs text-slate-600">Gửi mảng chỉ số View / Like / Comment / Share từ n8n về hệ thống để tự động tính tốc độ tăng trưởng (<span class="font-mono-tech">+views_delta</span>) và xếp hạng <strong>Bài Trend</strong> tại trang <a href="/analytics" class="font-semibold text-blue-600 hover:underline">/analytics</a> (khớp theo <span class="font-mono-tech">publish_log_id</span>, <span class="font-mono-tech">fb_post_id</span> hoặc <span class="font-mono-tech">post_url</span>).</p>
+    <pre class="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono-tech text-xs text-slate-100">{
+  "items": [
+    {
+      "fb_post_id": "104829103847123_999888",
+      "page_id": "104829103847123",
+      "views": 48200,
+      "likes": 1240,
+      "comments": 85,
+      "shares": 310
+    }
+  ]
+}</pre>
+  </div>
 </div>
 {% endblock %}

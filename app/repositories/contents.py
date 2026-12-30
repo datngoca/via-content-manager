@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from app.database import Database
+from app.repositories.analytics import extract_fb_post_id
 from app.services.product_preview import get_cached_images_map
 from app.utils import (
     extract_tiktok_video_id,
@@ -600,17 +601,20 @@ class ContentRepository:
                 else:
                     failed_count += 1
 
+                post_url_clean = res.get("post_url", "").strip()
+                fb_post_id = extract_fb_post_id(post_url_clean)
                 conn.execute(
                     """
-                    INSERT INTO publish_logs (content_id, page_id, fb_page_id, status, post_url, error_message, posted_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO publish_logs (content_id, page_id, fb_page_id, fb_post_id, status, post_url, error_message, posted_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         content_id,
                         page_pk,
                         fb_pid,
+                        fb_post_id,
                         res_status,
-                        res.get("post_url", "").strip(),
+                        post_url_clean,
                         res.get("error_message", "").strip(),
                         now,
                     ),

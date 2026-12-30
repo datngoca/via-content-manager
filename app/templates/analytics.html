@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% block title %}Bài Trend & View{% endblock %}
+{% block page_title %}Thống kê Bài viết &amp; Phát hiện Trend theo Page{% endblock %}
+
+{% block header_actions %}
+<a
+  href="/api-docs#post-metrics"
+  class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+>
+  <span>API n8n Đồng bộ View</span>
+</a>
+{% endblock %}
+
+{% block content %}
+<div
+  x-data="{
+    editModal: false,
+    editing: {},
+    openEdit(p) {
+      this.editing = {
+        publish_log_id: p.publish_log_id,
+        page_name: p.page_name,
+        views: p.views || 0,
+        likes: p.likes || 0,
+        comments: p.comments || 0,
+        shares: p.shares || 0
+      };
+      this.editModal = true;
+    }
+  }"
+  @keydown.escape.window="editModal = false"
+  class="space-y-4"
+>
+  <!-- KPI Strip -->
+  <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="rounded-lg border border-slate-200 bg-white p-4">
+      <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Tổng lượt xem (Views)</div>
+      <div class="mt-1.5 font-mono-tech text-2xl font-bold text-slate-900">{{ "{:,}".format(summary.total_views) }}</div>
+      <div class="mt-1 text-xs text-slate-500">Trên <span class="font-mono-tech font-semibold text-slate-700">{{ summary.total_posts }}</span> bài đã đăng</div>
+    </div>
+
+    <div class="rounded-lg border border-emerald-200 bg-emerald-50/40 p-4">
+      <div class="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Tăng trưởng View (+Delta)</div>
+      <div class="mt-1.5 font-mono-tech text-2xl font-bold text-emerald-700">+{{ "{:,}".format(summary.total_delta) }}</div>
+      <div class="mt-1 text-xs text-slate-600">So với lần n8n quét trước</div>
+    </div>
+
+    <div class="rounded-lg border border-amber-200 bg-amber-50/40 p-4">
+      <div class="text-[11px] font-semibold uppercase tracking-wide text-amber-800">Bài đang Trend (&ge; {{ "{:,}".format(filter_trend_min) }})</div>
+      <div class="mt-1.5 font-mono-tech text-2xl font-bold text-amber-700">{{ summary.trending_count }}</div>
+      <div class="mt-1 text-xs text-slate-600">Top cao nhất: <span class="font-mono-tech font-semibold">{{ "{:,}".format(summary.max_views) }}</span> view</div>
+    </div>
+
+    <div class="rounded-lg border border-slate-200 bg-white p-4">
+      <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Tổng tương tác</div>
+      <div class="mt-1.5 font-mono-tech text-2xl font-bold text-blue-700">{{ "{:,}".format(summary.total_engagement) }}</div>
+      <div class="mt-1 text-xs text-slate-500">Likes + Comments + Shares</div>
+    </div>
+  </section>
+
+  <!-- Filter Bar -->
+  <form method="get" action="/analytics" class="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3.5 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+    <div class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
+      <select name="group_id" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm sm:py-1.5">
+        <option value="">Tất cả Nhóm</option>
+        {% for g in groups %}
+        <option value="{{ g.id }}" {{ 'selected' if filter_group_id == (g.id|string) }}>{{ g.name }}</option>
+        {% endfor %}
+      </select>
+
+      <select name="page_id" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm sm:py-1.5">
+        <option value="">Tất cả Fanpage</option>
+        {% for p in pages %}
+        <option value="{{ p.id }}" {{ 'selected' if filter_page_id == (p.id|string) }}>{{ p.page_name }}</option>
+        {% endfor %}
+      </select>
+
+      <select name="days" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm sm:py-1.5">
+        <option value="7" {{ 'selected' if filter_days == 7 }}>7 ngày qua</option>
+        <option value="14" {{ 'selected' if filter_days == 14 }}>14 ngày qua</option>
+        <option value="30" {{ 'selected' if filter_days == 30 }}>30 ngày qua</option>
+        <option value="0" {{ 'selected' if filter_days == 0 }}>Toàn thời gian</option>
+      </select>
+
+      <select name="trend_min" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm sm:py-1.5" title="Ngưỡng view để gắn nhãn Trend">
+        <option value="1000" {{ 'selected' if filter_trend_min == 1000 }}>Ngưỡng Trend: 1K view</option>
+        <option value="5000" {{ 'selected' if filter_trend_min == 5000 }}>Ngưỡng Trend: 5K view</option>
+        <option value="10000" {{ 'selected' if filter_trend_min == 10000 }}>Ngưỡng Trend: 10K view</option>
+        <option value="50000" {{ 'selected' if filter_trend_min == 50000 }}>Ngưỡng Trend: 50K view</option>
+      </select>
+
+      <select name="sort" onchange="this.form.submit()" class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm sm:py-1.5">
+        <option value="views_desc" {{ 'selected' if filter_sort == 'views_desc' }}>Xếp theo: View cao nhất</option>
+        <option value="delta_desc" {{ 'selected' if filter_sort == 'delta_desc' }}>Xếp theo: Tăng view mạnh nhất</option>
+        <option value="engagement_desc" {{ 'selected' if filter_sort == 'engagement_desc' }}>Xếp theo: Tương tác cao nhất</option>
+        <option value="recent" {{ 'selected' if filter_sort == 'recent' }}>Xếp theo: Mới đăng nhất</option>
+      </select>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+        <input
+          type="checkbox"
+          name="only_trend"
+          value="1"
+          onchange="this.form.submit()"
+          {{ 'checked' if filter_only_trend == '1' }}
+          class="h-4 w-4 rounded border-slate-300 text-amber-600"
+        />
+        <span>Chỉ hiện bài Trend</span>
+      </label>
+      {% if filter_page_id or filter_group_id or filter_only_trend == '1' %}
+      <a href="/analytics" class="text-xs font-medium text-blue-600 hover:underline">Xóa lọc</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <!-- Top Pages Leaderboard (shown when viewing All Pages) -->
+  {% if not filter_page_id and leaderboard %}
+  <section class="rounded-lg border border-slate-200 bg-white">
+    <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-900">Hiệu suất theo từng Fanpage</h2>
+        <p class="text-xs text-slate-500">Bấm vào tên Page để lọc xem danh sách bài viết &amp; bài Trend riêng của Page đó</p>
+      </div>
+      <span class="font-mono-tech text-xs text-slate-500">{{ leaderboard | length }} Page</span>
+    </div>
+    <div class="table-scroll overflow-x-auto">
+      <table class="w-full divide-y divide-slate-200 text-left text-xs">
+        <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-3 py-2.5">Fanpage</th>
+            <th class="px-3 py-2.5">Nhóm</th>
+            <th class="px-3 py-2.5 text-right">Số bài</th>
+            <th class="px-3 py-2.5 text-right">Tổng Views</th>
+            <th class="px-3 py-2.5 text-right">+Tăng trưởng</th>
+            <th class="px-3 py-2.5 text-right">Bài cao nhất</th>
+            <th class="px-3 py-2.5 text-right">Bài Trend</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for row in leaderboard[:12] %}
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="px-3 py-2">
+              <a
+                href="/analytics?page_id={{ row.page_pk }}&days={{ filter_days }}&trend_min={{ filter_trend_min }}"
+                class="font-semibold text-blue-700 hover:underline"
+              >{{ row.page_name }}</a>
+            </td>
+            <td class="px-3 py-2 text-slate-600">{{ row.group_name or '—' }}</td>
+            <td class="px-3 py-2 text-right font-mono-tech">{{ row.total_posts }}</td>
+            <td class="px-3 py-2 text-right font-mono-tech font-semibold text-slate-900">{{ "{:,}".format(row.total_views) }}</td>
+            <td class="px-3 py-2 text-right font-mono-tech {{ 'font-semibold text-emerald-700' if row.total_delta > 0 else 'text-slate-400' }}">
+              {% if row.total_delta > 0 %}+{{ "{:,}".format(row.total_delta) }}{% else %}0{% endif %}
+            </td>
+            <td class="px-3 py-2 text-right font-mono-tech text-slate-700">{{ "{:,}".format(row.max_views) }}</td>
+            <td class="px-3 py-2 text-right">
+              {% if row.trending_posts > 0 %}
+              <span class="inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono-tech text-[11px] font-semibold text-amber-800">
+                {{ row.trending_posts }} Trend
+              </span>
+              {% else %}
+              <span class="font-mono-tech text-slate-400">0</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Trending Posts List -->
+  <section class="rounded-lg border border-slate-200 bg-white">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-900">Bảng xếp hạng bài viết theo Page</h2>
+        <p class="text-xs text-slate-500">Hiển thị top 100 bài đăng thành công — đồng bộ tự động từ n8n qua <span class="font-mono-tech">POST /api/n8n/post-metrics</span></p>
+      </div>
+      <span class="font-mono-tech text-xs text-slate-500">{{ posts | length }} bài</span>
+    </div>
+
+    {% if posts %}
+    <!-- Mobile Cards (< 768px) -->
+    <div class="divide-y divide-slate-100 md:hidden">
+      {% for p in posts %}
+      <article class="p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="font-mono-tech text-xs font-bold {{ 'text-amber-600' if loop.index <= 3 else 'text-slate-400' }}">#{{ loop.index }}</span>
+            <a href="/analytics?page_id={{ p.page_pk }}" class="truncate text-xs font-semibold text-blue-700 hover:underline">{{ p.page_name }}</a>
+            {% if p.views >= filter_trend_min and filter_trend_min > 0 %}
+            <span class="shrink-0 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">TREND</span>
+            {% endif %}
+          </div>
+          <div class="text-right font-mono-tech">
+            <span class="text-sm font-bold text-slate-900">{{ "{:,}".format(p.views) }}</span>
+            <span class="text-[10px] text-slate-500">views</span>
+          </div>
+        </div>
+        <p class="line-clamp-2 text-xs text-slate-800">{{ p.caption or '(Không có caption)' }}</p>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+          <div class="flex items-center gap-2 font-mono-tech">
+            {% if p.views_delta > 0 %}
+            <span class="font-semibold text-emerald-700">+{{ "{:,}".format(p.views_delta) }}</span>
+            {% endif %}
+            <span>Like: {{ p.likes }}</span>
+            <span>Cmt: {{ p.comments }}</span>
+            <span>Share: {{ p.shares }}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            {% if p.post_url %}
+            <a href="{{ p.post_url }}" target="_blank" rel="noopener" class="font-semibold text-blue-600 hover:underline">Mở FB</a>
+            {% endif %}
+            <button type="button" @click="openEdit({{ p | tojson | forceescape }})" class="text-slate-700 hover:text-blue-600 cursor-pointer">Sửa view</button>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <!-- Desktop Table (>= 768px) -->
+    <div class="table-scroll hidden overflow-x-auto md:block">
+      <table class="w-full divide-y divide-slate-200 text-left text-xs">
+        <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-3 py-2.5">#</th>
+            <th class="px-3 py-2.5">Fanpage / Nhóm</th>
+            <th class="px-3 py-2.5">Bài viết &amp; Sản phẩm</th>
+            <th class="px-3 py-2.5 text-right">Views</th>
+            <th class="px-3 py-2.5 text-right">Tương tác (L/C/S)</th>
+            <th class="px-3 py-2.5 whitespace-nowrap">Ngày đăng</th>
+            <th class="px-3 py-2.5 text-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for p in posts %}
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="px-3 py-2.5 font-mono-tech font-bold {{ 'text-amber-600' if loop.index <= 3 else 'text-slate-400' }}">
+              #{{ loop.index }}
+            </td>
+            <td class="px-3 py-2.5 whitespace-nowrap">
+              <a href="/analytics?page_id={{ p.page_pk }}&days={{ filter_days }}&trend_min={{ filter_trend_min }}" class="block max-w-[160px] truncate font-semibold text-blue-700 hover:underline" title="{{ p.page_name }}">
+                {{ p.page_name }}
+              </a>
+              <span class="text-[11px] text-slate-500">{{ p.group_name }}</span>
+            </td>
+            <td class="max-w-[300px] px-3 py-2.5">
+              <div class="flex items-center gap-2.5">
+                {% if p.product_items and p.product_items[0].image_url %}
+                <img src="{{ p.product_items[0].image_url }}" alt="" loading="lazy" class="h-10 w-10 shrink-0 rounded border border-slate-200 object-cover" />
+                {% endif %}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    {% if p.views >= filter_trend_min and filter_trend_min > 0 %}
+                    <span class="shrink-0 rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">TREND</span>
+                    {% endif %}
+                    <span class="line-clamp-1 font-medium text-slate-900" title="{{ p.caption }}">{{ p.caption or '(Không có caption)' }}</span>
+                  </div>
+                  {% if p.product_items %}
+                  <div class="mt-0.5 truncate text-[11px] text-slate-500">{{ p.product_items[0].label }}</div>
+                  {% endif %}
+                </div>
+              </div>
+            </td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap">
+              <div class="font-mono-tech text-sm font-bold text-slate-900">{{ "{:,}".format(p.views) }}</div>
+              {% if p.views_delta > 0 %}
+              <div class="font-mono-tech text-[11px] font-semibold text-emerald-700">+{{ "{:,}".format(p.views_delta) }}</div>
+              {% endif %}
+            </td>
+            <td class="px-3 py-2.5 text-right font-mono-tech text-[11px] text-slate-700 whitespace-nowrap">
+              {{ p.likes }} / {{ p.comments }} / {{ p.shares }}
+            </td>
+            <td class="px-3 py-2.5 font-mono-tech text-[11px] text-slate-500 whitespace-nowrap">
+              {{ p.posted_at | fmt_local_dt }}
+            </td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-2">
+                {% if p.post_url %}
+                <a href="{{ p.post_url }}" target="_blank" rel="noopener" class="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100">
+                  Mở FB
+                </a>
+                {% endif %}
+                <button type="button" @click="openEdit({{ p | tojson | forceescape }})" class="text-xs font-medium text-slate-700 hover:text-blue-600 cursor-pointer">
+                  Cập nhật
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-10 text-center">
+      <p class="text-sm font-medium text-slate-700">Chưa có bài viết nào trong khoảng lọc này</p>
+      <p class="mt-1 text-xs text-slate-500">Khi n8n đăng bài thành công và gửi view về <span class="font-mono-tech">POST /api/n8n/post-metrics</span>, bảng xếp hạng Trend sẽ tự động cập nhật.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- Manual Metric Update Modal -->
+  <div x-show="editModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+    <div @click.outside="editModal = false" class="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-lg">
+      <h3 class="text-base font-semibold text-slate-900">Cập nhật chỉ số bài đăng</h3>
+      <p class="mt-0.5 text-xs text-slate-500" x-text="`Fanpage: ${editing.page_name || ''}`"></p>
+      <form method="post" :action="`/analytics/${editing.publish_log_id}/metrics`" class="mt-4 space-y-3">
+        <input type="hidden" name="redirect_to" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-700">Lượt xem (Views)</label>
+            <input name="views" type="number" min="0" x-model="editing.views" class="w-full rounded-md border border-slate-300 px-3 py-1.5 font-mono-tech text-sm" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-700">Lượt thích (Likes)</label>
+            <input name="likes" type="number" min="0" x-model="editing.likes" class="w-full rounded-md border border-slate-300 px-3 py-1.5 font-mono-tech text-sm" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-700">Bình luận (Comments)</label>
+            <input name="comments" type="number" min="0" x-model="editing.comments" class="w-full rounded-md border border-slate-300 px-3 py-1.5 font-mono-tech text-sm" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-slate-700">Chia sẻ (Shares)</label>
+            <input name="shares" type="number" min="0" x-model="editing.shares" class="w-full rounded-md border border-slate-300 px-3 py-1.5 font-mono-tech text-sm" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" @click="editModal = false" class="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">Hủy</button>
+          <button type="submit" class="rounded-md bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer">Lưu chỉ số</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

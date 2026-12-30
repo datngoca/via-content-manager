@@ -13,6 +13,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, Query, Request, Upload
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.auth import require_admin_redirect
+from app.repositories.analytics import AnalyticsRepository
 from app.repositories.contents import ContentRepository
 from app.repositories.groups import GroupRepository
 from app.repositories.pages import PageRepository
@@ -785,6 +786,92 @@ def export_contents_csv(request: Request, group_id: str = Query("")):
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="content_plan_{group_slug}_{ts}.csv"'},
     )
+
+
+@router.get("/analytics", response_class=HTMLResponse)
+def analytics_page(
+    request: Request,
+    page_id: str = Query(""),
+    group_id: str = Query(""),
+    days: int = Query(30, ge=0, le=365),
+    trend_min: int = Query(5000, ge=0),
+    only_trend: str = Query(""),
+    sort: str = Query("views_desc"),
+):
+    db = request.app.state.db
+    analytics_repo = AnalyticsRepository(db)
+    page_repo = PageRepository(db)
+    group_repo = GroupRepository(db)
+
+    page_pk = _parse_optional_int(page_id)
+    group_id_int = _parse_optional_int(group_id)
+    min_views = trend_min if only_trend == "1" else 0
+
+    posts = analytics_repo.list_trending_posts(
+        page_pk=page_pk,
+        group_id=group_id_int,
+        days=days,
+        min_views=min_views,
+        sort=sort,
+        limit=100,
+    )
+    leaderboard = analytics_repo.page_leaderboard(
+        group_id=group_id_int,
+        days=days,
+        trend_threshold=trend_min,
+    )
+    summary = analytics_repo.summary(
+        page_pk=page_pk,
+        group_id=group_id_int,
+        days=days,
+        trend_threshold=trend_min,
+    )
+
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="analytics.html",
+        context=_base_context(
+            request,
+            "analytics",
+            posts=posts,
+            leaderboard=leaderboard,
+            summary=summary,
+            pages=page_repo.list_pages(group_id=group_id_int),
+            groups=group_repo.list_groups(),
+            filter_page_id=page_id,
+            filter_group_id=group_id,
+            filter_days=days,
+            filter_trend_min=trend_min,
+            filter_only_trend=only_trend,
+            filter_sort=sort,
+        ),
+    )
+
+
+@router.post("/analytics/{publish_log_id}/metrics")
+def analytics_manual_update(
+    request: Request,
+    publish_log_id: int,
+    views: int = Form(0),
+    likes: int = Form(0),
+    comments: int = Form(0),
+    shares: int = Form(0),
+    redirect_to: str = Form("/analytics"),
+):
+    repo = AnalyticsRepository(request.app.state.db)
+    repo.upsert_post_metrics(
+        [
+            {
+                "publish_log_id": publish_log_id,
+                "views": views,
+                "likes": likes,
+                "comments": comments,
+                "shares": shares,
+            }
+        ]
+    )
+    safe_target = redirect_to if redirect_to.startswith("/analytics") else "/analytics"
+    return _redirect_with_flash(safe_target, f"Đã cập nhật chỉ số bài đăng (Views: {views:,}).")
 
 
 @router.get("/api-docs", response_class=HTMLResponse)

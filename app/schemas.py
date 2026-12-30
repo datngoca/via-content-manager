@@ -25,3 +25,18 @@ class ViaStatusUpdatePayload(BaseModel):
     status: Literal["active", "checkpoint", "disabled"]
     notes: Optional[str] = None
     append_note: bool = True
+
+
+class PostMetricItem(BaseModel):
+    publish_log_id: Optional[int] = None
+    fb_post_id: str = ""
+    post_url: str = ""
+    page_id: str = ""
+    views: int = Field(0, ge=0)
+    likes: int = Field(0, ge=0)
+    comments: int = Field(0, ge=0)
+    shares: int = Field(0, ge=0)
+
+
+class PostMetricsBatchPayload(BaseModel):
+    items: list[PostMetricItem] = Field(default_factory=list)

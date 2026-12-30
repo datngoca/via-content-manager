@@ -7,10 +7,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.auth import require_n8n_api_key
+from app.repositories.analytics import AnalyticsRepository
 from app.repositories.contents import ContentRepository
 from app.repositories.pages import PageRepository
 from app.repositories.vias import ViaRepository
-from app.schemas import PublishResultPayload, ViaStatusUpdatePayload
+from app.schemas import PostMetricsBatchPayload, PublishResultPayload, ViaStatusUpdatePayload
 
 router = APIRouter(
     prefix="/api/n8n",
@@ -108,3 +109,30 @@ def patch_via_status(
         append_note=payload.append_note,
     )
     return {"ok": True, "via": updated}
+
+
+@router.get("/posts-for-metrics")
+def list_posts_for_metrics(
+    request: Request,
+    via: Optional[str] = Query(None, description="Via name or numeric ID"),
+    group: Optional[str] = Query(None, description="Group slug or numeric ID"),
+    page_id: Optional[str] = Query(None, description="Facebook Page ID"),
+    days: int = Query(30, ge=0, le=365, description="Lookback window in days (0 = all time)"),
+    limit: int = Query(200, ge=1, le=1000),
+):
+    repo = AnalyticsRepository(request.app.state.db)
+    posts = repo.list_posts_for_n8n_metrics(
+        via_name=via,
+        group_slug=group,
+        fb_page_id=page_id,
+        days=days,
+        limit=limit,
+    )
+    return {"count": len(posts), "posts": posts}
+
+
+@router.post("/post-metrics")
+def update_post_metrics(request: Request, payload: PostMetricsBatchPayload):
+    repo = AnalyticsRepository(request.app.state.db)
+    result = repo.upsert_post_metrics([item.model_dump() for item in payload.items])
+    return {"ok": True, **result}
