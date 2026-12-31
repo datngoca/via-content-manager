@@ -390,3 +390,55 @@ def test_end_to_end_via_group_page_content_and_n8n_api(client: TestClient):
     assert "25,000" in analytics_html.text
     assert "+15,000" in analytics_html.text
     assert "TREND" in analytics_html.text
+
+
+def test_video_thumbnail_api_and_media_route(client: TestClient, monkeypatch):
+    from app.services import product_preview
+
+    assert product_preview.is_tiktok_url("https://www.tiktok.com/@a/video/7410000000000000001") is True
+    assert product_preview.is_tiktok_url("https://vt.tiktok.com/ZS2abcXYZ/") is True
+    assert product_preview.is_tiktok_url("https://amazon.com/dp/B001") is False
+
+    _login(client)
+
+    calls = {"fetch": 0, "download": 0}
+
+    def fake_fetch_tiktok(url: str):
+        calls["fetch"] += 1
+        return "https://p16.tiktokcdn-us.com/cover.jpg", url
+
+    def fake_download(image_url: str, thumbs_dir: Path, cache_key: str):
+        calls["download"] += 1
+        thumbs_dir.mkdir(parents=True, exist_ok=True)
+        fname = "a" * 24 + ".jpg"
+        (thumbs_dir / fname).write_bytes(b"\xff\xd8\xff\xe0" + b"0" * 300)
+        return f"/media/thumbs/{fname}"
+
+    monkeypatch.setattr(product_preview, "_fetch_tiktok_thumbnail_url", fake_fetch_tiktok)
+    monkeypatch.setattr(product_preview, "_download_thumb_to_disk", fake_download)
+
+    video_url = "https://www.tiktok.com/@a/video/7410000000000000009"
+    r1 = client.get("/api/video-thumb", params={"url": video_url})
+    assert r1.status_code == 200
+    body1 = r1.json()
+    assert body1["status"] == "ok"
+    assert body1["image_url"] == f"/media/thumbs/{'a' * 24}.jpg"
+    assert calls == {"fetch": 1, "download": 1}
+
+    # Second call should serve from SQLite + disk cache without re-fetching
+    r2 = client.get("/api/video-thumb", params={"url": video_url})
+    assert r2.status_code == 200
+    assert r2.json()["image_url"] == body1["image_url"]
+    assert calls == {"fetch": 1, "download": 1}
+
+    # Media endpoint serves cached JPEG with immutable cache headers
+    img_res = client.get(body1["image_url"])
+    assert img_res.status_code == 200
+    assert img_res.content.startswith(b"\xff\xd8\xff\xe0")
+    assert "immutable" in img_res.headers.get("cache-control", "")
+
+    # Path traversal / invalid filenames are blocked
+    bad_res = client.get("/media/thumbs/../../app.db")
+    assert bad_res.status_code == 404
+    bad_res2 = client.get("/media/thumbs/invalid_name.jpg")
+    assert bad_res2.status_code == 404

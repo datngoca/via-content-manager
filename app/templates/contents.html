@@ -10,10 +10,10 @@
     csvModal: false,
     editModal: false,
     logsModal: false,
-    imgPreview: { open: false, src: '', title: '', url: '' },
-    openImgPreview(src, title, url) {
+    imgPreview: { open: false, src: '', title: '', url: '', actionLabel: 'Mở link SP' },
+    openImgPreview(src, title, url, actionLabel = 'Mở link SP') {
       if (!src) return;
-      this.imgPreview = { open: true, src, title, url };
+      this.imgPreview = { open: true, src, title, url, actionLabel };
     },
     editing: {},
     newContent: { caption: '', video_url: '', product_links: '' },
@@ -729,9 +729,7 @@
       </div>
       <div class="flex items-center justify-between gap-2 border-t border-slate-200 px-4 py-3">
         <a :href="imgPreview.url" target="_blank" rel="noopener" class="truncate font-mono-tech text-xs text-blue-600 hover:underline" x-text="imgPreview.url"></a>
-        <a :href="imgPreview.url" target="_blank" rel="noopener" class="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer">
-          Mở link SP
-        </a>
+        <a :href="imgPreview.url" target="_blank" rel="noopener" class="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer" x-text="imgPreview.actionLabel || 'Mở link SP'"></a>
       </div>
     </div>
   </div>
@@ -811,6 +809,80 @@
           io.observe(this.$el);
         } else {
           startFetch();
+        }
+      }
+    };
+  }
+
+  // Dedicated lazy video thumbnail fetcher (max 2 in flight; backend caches locally on disk)
+  window._vidThumbQueue = [];
+  window._vidThumbActive = 0;
+  window._vidThumbMemo = {};
+
+  window._runVidThumbQueue = function () {
+    while (window._vidThumbActive < 2 && window._vidThumbQueue.length > 0) {
+      const task = window._vidThumbQueue.shift();
+      window._vidThumbActive++;
+      task().finally(() => {
+        window._vidThumbActive--;
+        window._runVidThumbQueue();
+      });
+    }
+  };
+
+  function videoThumb(url, initialImg, initialStatus) {
+    return {
+      src: initialImg || '',
+      failed: initialStatus === 'not_found',
+      loading: false,
+      retried: false,
+      fetchThumb(refresh = false) {
+        if (!url) return;
+        this.loading = true;
+        this.failed = false;
+        window._vidThumbQueue.push(() => {
+          const qs = new URLSearchParams({ url });
+          if (refresh) qs.set('refresh', '1');
+          return fetch(`/api/video-thumb?${qs.toString()}`)
+            .then(r => r.ok ? r.json() : { image_url: '' })
+            .then(d => {
+              const nextSrc = d.image_url || '';
+              window._vidThumbMemo[url] = nextSrc;
+              this.src = nextSrc;
+              this.failed = !nextSrc;
+            })
+            .catch(() => { this.failed = true; })
+            .finally(() => { this.loading = false; });
+        });
+        window._runVidThumbQueue();
+      },
+      onImgError() {
+        if (!this.retried && url) {
+          this.retried = true;
+          this.src = '';
+          this.fetchThumb(true);
+        } else {
+          this.src = '';
+          this.failed = true;
+        }
+      },
+      init() {
+        if (this.src || this.failed || !url) return;
+        if (window._vidThumbMemo[url] !== undefined) {
+          this.src = window._vidThumbMemo[url] || '';
+          this.failed = !this.src;
+          return;
+        }
+        if ('IntersectionObserver' in window) {
+          const io = new IntersectionObserver((entries) => {
+            if (entries.some(e => e.isIntersecting)) {
+              io.disconnect();
+              this.fetchThumb(false);
+            }
+          }, { rootMargin: '120px' });
+          io.observe(this.$el);
+        } else {
+          this.fetchThumb(false);
         }
       }
     };

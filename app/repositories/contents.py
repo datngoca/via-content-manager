@@ -140,12 +140,17 @@ class ContentRepository:
                 row["product_links_list"] = split_product_links(row.get("product_links", ""))
                 items = parse_product_items(row.get("product_links", ""))
                 row["product_items"] = items
+                if row.get("video_url"):
+                    all_urls.append(row["video_url"])
                 for prod in items:
                     if prod.get("url"):
                         all_urls.append(prod["url"])
 
             cached = get_cached_images_map(self.db, all_urls)
             for row in rows:
+                v_info = cached.get((row.get("video_url") or "").strip())
+                row["video_thumb_url"] = v_info["image_url"] if v_info else ""
+                row["video_thumb_status"] = v_info["status"] if v_info else ""
                 for prod in row["product_items"]:
                     info = cached.get(prod.get("url", ""))
                     prod["image_url"] = info["image_url"] if info else ""
@@ -174,7 +179,13 @@ class ContentRepository:
             data = dict(row)
             data["product_links_list"] = split_product_links(data.get("product_links", ""))
             items = parse_product_items(data.get("product_links", ""))
-            cached = get_cached_images_map(self.db, [p["url"] for p in items if p.get("url")])
+            urls_to_check = [p["url"] for p in items if p.get("url")]
+            if data.get("video_url"):
+                urls_to_check.append(data["video_url"])
+            cached = get_cached_images_map(self.db, urls_to_check)
+            v_info = cached.get((data.get("video_url") or "").strip())
+            data["video_thumb_url"] = v_info["image_url"] if v_info else ""
+            data["video_thumb_status"] = v_info["status"] if v_info else ""
             for prod in items:
                 info = cached.get(prod.get("url", ""))
                 prod["image_url"] = info["image_url"] if info else ""

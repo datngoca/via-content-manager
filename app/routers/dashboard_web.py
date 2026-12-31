@@ -9,8 +9,8 @@ from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Body, Depends, File, Form, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
 from app.auth import require_admin_redirect
 from app.repositories.analytics import AnalyticsRepository
@@ -18,7 +18,11 @@ from app.repositories.contents import ContentRepository
 from app.repositories.groups import GroupRepository
 from app.repositories.pages import PageRepository
 from app.repositories.vias import ViaRepository
-from app.services.product_preview import get_or_fetch_product_image
+from app.services.product_preview import (
+    SAFE_THUMB_FILENAME_RE,
+    get_or_fetch_product_image,
+    get_or_fetch_video_thumbnail,
+)
 from app.utils import (
     local_dt_to_utc_iso,
     parse_bulk_contents_tsv,
@@ -689,6 +693,35 @@ def fetch_product_image_api(
         db=request.app.state.db,
         url=url,
         fallback_video_url=fallback,
+    )
+
+
+@router.get("/api/video-thumb")
+def fetch_video_thumb_api(
+    request: Request,
+    url: str = Query(..., min_length=8),
+    refresh: int = Query(0),
+):
+    thumbs_dir = request.app.state.settings.database_path.parent / "thumbs"
+    return get_or_fetch_video_thumbnail(
+        db=request.app.state.db,
+        url=url,
+        thumbs_dir=thumbs_dir,
+        force_refresh=bool(refresh),
+    )
+
+
+@router.get("/media/thumbs/{filename}")
+def serve_video_thumb(request: Request, filename: str):
+    if not SAFE_THUMB_FILENAME_RE.match(filename):
+        raise HTTPException(status_code=404, detail="Thumbnail not found")
+    thumbs_dir = request.app.state.settings.database_path.parent / "thumbs"
+    file_path = thumbs_dir / filename
+    if not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Thumbnail not found")
+    return FileResponse(
+        path=file_path,
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )
 
 

@@ -56,16 +56,59 @@
     </button>
   </div>
 
-  <!-- Caption & Video URL -->
-  <div>
-    <p class="line-clamp-2 text-sm font-medium text-slate-900">{{ item.caption or '(Không có caption)' }}</p>
-    <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-      <a href="{{ item.video_url }}" target="_blank" rel="noopener" class="max-w-full truncate text-blue-600 hover:underline">
-        {{ item.video_url }}
-      </a>
-      {% if item.video_id %}
-      <span class="font-mono-tech text-[11px] text-slate-500">ID: {{ item.video_id }}</span>
-      {% endif %}
+  <!-- Caption & Video Thumbnail + URL -->
+  <div class="flex items-start gap-2.5">
+    {% if item.video_url %}
+    <div
+      class="shrink-0"
+      x-data="videoThumb({{ item.video_url | tojson | forceescape }}, {{ (item.video_thumb_url or '') | tojson | forceescape }}, {{ (item.video_thumb_status or '') | tojson | forceescape }})"
+    >
+      <button
+        type="button"
+        @click="src ? openImgPreview(src, {{ (item.caption[:80] if item.caption else ('Video ' ~ (item.video_id or ''))) | tojson | forceescape }}, {{ item.video_url | tojson | forceescape }}, 'Mở video TikTok') : window.open({{ item.video_url | tojson | forceescape }}, '_blank')"
+        class="relative flex h-16 w-12 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-900/5 cursor-pointer"
+        :title="src ? 'Bấm để phóng to thumb video' : 'Mở video trên TikTok'"
+      >
+        <template x-if="src">
+          <img
+            :src="src"
+            alt="Video {{ item.video_id or item.id }}"
+            loading="lazy"
+            referrerpolicy="no-referrer"
+            @error="onImgError()"
+            class="h-full w-full object-cover"
+          />
+        </template>
+        <template x-if="!src && loading">
+          <span class="h-full w-full animate-pulse bg-slate-200"></span>
+        </template>
+        <template x-if="!src && !loading">
+          <svg class="h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </template>
+        <span
+          x-show="src"
+          x-cloak
+          class="pointer-events-none absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900/75 text-white"
+        >
+          <svg class="h-2.5 w-2.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        </span>
+      </button>
+    </div>
+    {% endif %}
+    <div class="min-w-0 flex-1">
+      <p class="line-clamp-2 text-sm font-medium text-slate-900">{{ item.caption or '(Không có caption)' }}</p>
+      <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+        <a href="{{ item.video_url }}" target="_blank" rel="noopener" class="max-w-full truncate text-blue-600 hover:underline">
+          {{ item.video_url }}
+        </a>
+        {% if item.video_id %}
+        <span class="font-mono-tech text-[11px] text-slate-500">ID: {{ item.video_id }}</span>
+        {% endif %}
+      </div>
     </div>
   </div>
 
