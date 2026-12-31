@@ -265,7 +265,8 @@ class AnalyticsRepository:
                 COALESCE(SUM(pl.views_delta), 0) AS total_delta,
                 COALESCE(MAX(pl.views), 0) AS max_views,
                 COALESCE(SUM(CASE WHEN pl.views >= ? THEN 1 ELSE 0 END), 0) AS trending_posts,
-                COALESCE(SUM(pl.likes + pl.comments + pl.shares), 0) AS total_engagement
+                COALESCE(SUM(pl.likes + pl.comments + pl.shares), 0) AS total_engagement,
+                MAX(pl.metrics_updated_at) AS last_updated_at
             FROM pages p
             LEFT JOIN groups g ON g.id = p.group_id
             LEFT JOIN publish_logs pl ON pl.page_id = p.id AND pl.status = 'success'
@@ -299,7 +300,8 @@ class AnalyticsRepository:
                 COALESCE(SUM(pl.views_delta), 0) AS total_delta,
                 COALESCE(SUM(pl.likes + pl.comments + pl.shares), 0) AS total_engagement,
                 COALESCE(SUM(CASE WHEN pl.views >= ? THEN 1 ELSE 0 END), 0) AS trending_count,
-                COALESCE(MAX(pl.views), 0) AS max_views
+                COALESCE(MAX(pl.views), 0) AS max_views,
+                MAX(pl.metrics_updated_at) AS last_updated_at
             FROM publish_logs pl
             JOIN contents c ON c.id = pl.content_id
             WHERE pl.status = 'success'
@@ -325,4 +327,5 @@ class AnalyticsRepository:
                 "total_engagement": 0,
                 "trending_count": 0,
                 "max_views": 0,
+                "last_updated_at": None,
             }
