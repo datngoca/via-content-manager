@@ -22,13 +22,13 @@
   <td class="px-2.5 py-2.5 whitespace-nowrap">
     {% if item.video_url %}
     <div
-      class="flex items-center gap-2"
+      class="flex flex-col items-start gap-1"
       x-data="videoThumb({{ item.video_url | tojson | forceescape }}, {{ (item.video_thumb_url or '') | tojson | forceescape }}, {{ (item.video_thumb_status or '') | tojson | forceescape }})"
     >
       <button
         type="button"
         @click="src ? openImgPreview(src, {{ (item.caption[:80] if item.caption else ('Video ' ~ (item.video_id or ''))) | tojson | forceescape }}, {{ item.video_url | tojson | forceescape }}, 'Mở video TikTok') : window.open({{ item.video_url | tojson | forceescape }}, '_blank')"
-        class="group relative flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-900/5 transition-colors hover:border-blue-400 cursor-pointer"
+        class="group relative flex h-[108px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-900/5 shadow-xs transition-colors hover:border-blue-400 cursor-pointer"
         :title="src ? 'Bấm để phóng to thumb video' : 'Mở video trên TikTok'"
       >
         <template x-if="src">
@@ -38,23 +38,23 @@
             loading="lazy"
             referrerpolicy="no-referrer"
             @error="onImgError()"
-            class="h-full w-full object-cover"
+            class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
           />
         </template>
         <template x-if="!src && loading">
           <span class="h-full w-full animate-pulse bg-slate-200"></span>
         </template>
         <template x-if="!src && !loading">
-          <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <svg class="h-6 w-6 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
           </svg>
         </template>
         <span
           x-show="src"
           x-cloak
-          class="pointer-events-none absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900/75 text-white shadow-xs"
+          class="pointer-events-none absolute bottom-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900/75 text-white shadow-sm"
         >
-          <svg class="h-2.5 w-2.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor">
+          <svg class="h-3 w-3 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor">
             <path d="M8 5v14l11-7z" />
           </svg>
         </span>
@@ -63,13 +63,10 @@
         href="{{ item.video_url }}"
         target="_blank"
         rel="noopener"
-        class="inline-flex max-w-[120px] items-center gap-1 truncate font-mono-tech text-[11px] text-blue-600 hover:underline"
+        class="inline-flex max-w-[76px] items-center gap-0.5 truncate font-mono-tech text-[10px] text-blue-600 hover:underline"
         title="{{ item.video_url }}"
       >
         <span class="truncate">{{ item.video_id or item.video_url }}</span>
-        <svg class="h-3 w-3 shrink-0 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-        </svg>
       </a>
     </div>
     {% else %}
@@ -77,29 +74,29 @@
     {% endif %}
   </td>
   <!-- Product Links: Thumbnail + Product Name + Clickable Link -->
-  <td class="max-w-[230px] xl:max-w-[270px] px-2.5 py-2.5 text-xs">
+  <td class="max-w-[260px] xl:max-w-[300px] px-2.5 py-2.5 text-xs">
     {% if item.product_items %}
-    <div class="space-y-1.5">
+    <div class="space-y-2">
       {% for prod in item.product_items[:2] %}
       <div
-        class="flex items-center gap-2"
+        class="flex items-center gap-2.5"
         x-data="productThumb({{ prod.url | tojson | forceescape }}, {{ item.video_url | tojson | forceescape }}, {{ prod.image_url | tojson | forceescape }}, {{ prod.image_status | tojson | forceescape }})"
       >
         {% if prod.url %}
         <button
           type="button"
           @click="src ? openImgPreview(src, {{ prod.label | tojson | forceescape }}, {{ prod.url | tojson | forceescape }}) : window.open({{ prod.url | tojson | forceescape }}, '_blank')"
-          class="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 transition-colors hover:border-blue-400 cursor-pointer"
+          class="group relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs transition-colors hover:border-blue-400 cursor-pointer"
           :title="src ? 'Bấm để phóng to hình sản phẩm' : 'Mở link sản phẩm'"
         >
           <template x-if="src">
-            <img :src="src" alt="{{ prod.label }}" loading="lazy" @error="src = ''; failed = true" class="h-full w-full object-cover" />
+            <img :src="src" alt="{{ prod.label }}" loading="lazy" @error="src = ''; failed = true" class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
           </template>
           <template x-if="!src && loading">
-            <span class="h-4 w-4 animate-pulse rounded bg-slate-200"></span>
+            <span class="h-full w-full animate-pulse bg-slate-200"></span>
           </template>
           <template x-if="!src && !loading">
-            <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <svg class="h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
             </svg>
           </template>
@@ -111,12 +108,12 @@
             href="{{ prod.url }}"
             target="_blank"
             rel="noopener"
-            class="line-clamp-1 font-medium text-slate-800 hover:text-blue-600 hover:underline"
+            class="line-clamp-2 font-medium text-slate-800 hover:text-blue-600 hover:underline"
             title="{{ prod.raw }}"
           >{{ prod.label }}</a>
-          <div class="truncate font-mono-tech text-[10px] text-blue-600">{{ prod.url }}</div>
+          <div class="mt-0.5 truncate font-mono-tech text-[10px] text-blue-600">{{ prod.url }}</div>
           {% else %}
-          <div class="line-clamp-1 text-slate-700" title="{{ prod.raw }}">{{ prod.label }}</div>
+          <div class="line-clamp-2 text-slate-700" title="{{ prod.raw }}">{{ prod.label }}</div>
           {% endif %}
         </div>
       </div>

@@ -713,9 +713,9 @@
     </div>
   </div>
 
-  <!-- Product Image Zoom Lightbox -->
+  <!-- Product & Video Image Zoom Lightbox -->
   <div x-show="imgPreview.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 p-4" @click="imgPreview.open = false">
-    <div @click.stop class="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+    <div @click.stop class="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
         <h3 class="truncate text-sm font-semibold text-slate-900" x-text="imgPreview.title || 'Hình ảnh sản phẩm'"></h3>
         <button type="button" @click="imgPreview.open = false" class="rounded p-1 text-slate-500 hover:bg-slate-100 cursor-pointer" aria-label="Đóng">
@@ -724,8 +724,8 @@
           </svg>
         </button>
       </div>
-      <div class="flex max-h-[65dvh] items-center justify-center bg-slate-50 p-4">
-        <img :src="imgPreview.src" :alt="imgPreview.title" class="max-h-[58dvh] w-auto rounded-md object-contain" />
+      <div class="flex max-h-[75dvh] items-center justify-center bg-slate-50 p-4">
+        <img :src="imgPreview.src" :alt="imgPreview.title" class="max-h-[70dvh] w-auto rounded-lg object-contain" />
       </div>
       <div class="flex items-center justify-between gap-2 border-t border-slate-200 px-4 py-3">
         <a :href="imgPreview.url" target="_blank" rel="noopener" class="truncate font-mono-tech text-xs text-blue-600 hover:underline" x-text="imgPreview.url"></a>
