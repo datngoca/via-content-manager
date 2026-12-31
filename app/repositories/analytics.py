@@ -191,7 +191,7 @@ class AnalyticsRepository:
                 pl.comments,
                 pl.shares,
                 (pl.likes + pl.comments + pl.shares) AS engagement,
-                pl.posted_at,
+                COALESCE(NULLIF(pl.posted_at, ''), c.posted_at, '') AS posted_at,
                 pl.metrics_updated_at,
                 c.caption,
                 c.video_url,
@@ -266,6 +266,7 @@ class AnalyticsRepository:
                 COALESCE(MAX(pl.views), 0) AS max_views,
                 COALESCE(SUM(CASE WHEN pl.views >= ? THEN 1 ELSE 0 END), 0) AS trending_posts,
                 COALESCE(SUM(pl.likes + pl.comments + pl.shares), 0) AS total_engagement,
+                MAX(pl.posted_at) AS last_posted_at,
                 MAX(pl.metrics_updated_at) AS last_updated_at
             FROM pages p
             LEFT JOIN groups g ON g.id = p.group_id

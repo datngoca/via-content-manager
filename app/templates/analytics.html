@@ -150,6 +150,7 @@
             <th class="px-3 py-2.5 text-right">+Tăng trưởng</th>
             <th class="px-3 py-2.5 text-right">Bài cao nhất</th>
             <th class="px-3 py-2.5 text-right">Bài Trend</th>
+            <th class="px-3 py-2.5 text-right whitespace-nowrap">Đăng gần nhất</th>
             <th class="px-3 py-2.5 text-right whitespace-nowrap">Cập nhật</th>
           </tr>
         </thead>
@@ -177,6 +178,9 @@
               {% else %}
               <span class="font-mono-tech text-slate-400">0</span>
               {% endif %}
+            </td>
+            <td class="px-3 py-2 text-right font-mono-tech text-[11px] text-slate-700 whitespace-nowrap">
+              {{ row.last_posted_at | fmt_local_dt if row.last_posted_at else '—' }}
             </td>
             <td class="px-3 py-2 text-right font-mono-tech text-[11px] text-slate-500 whitespace-nowrap">
               {{ row.last_updated_at | fmt_local_dt if row.last_updated_at else '—' }}
@@ -234,8 +238,8 @@
             <button type="button" @click="openEdit({{ p | tojson | forceescape }})" class="text-slate-700 hover:text-blue-600 cursor-pointer">Sửa view</button>
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[10px] text-slate-400">
-          <span>Đăng: {{ p.posted_at | fmt_local_dt }}</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[11px] text-slate-500">
+          <span class="font-medium text-slate-700">Đăng: {{ p.posted_at | fmt_local_dt if p.posted_at else '—' }}</span>
           <span>Cập nhật: {{ p.metrics_updated_at | fmt_local_dt if p.metrics_updated_at else 'Chưa quét' }}</span>
         </div>
       </article>
@@ -252,7 +256,7 @@
             <th class="px-3 py-2.5">Bài viết &amp; Sản phẩm</th>
             <th class="px-3 py-2.5 text-right">Views</th>
             <th class="px-3 py-2.5 text-right">Tương tác (L/C/S)</th>
-            <th class="px-3 py-2.5 whitespace-nowrap">Ngày đăng</th>
+            <th class="px-3 py-2.5 whitespace-nowrap">Thời gian đăng</th>
             <th class="px-3 py-2.5 whitespace-nowrap">Cập nhật</th>
             <th class="px-3 py-2.5 text-right">Thao tác</th>
           </tr>
@@ -296,14 +300,36 @@
             <td class="px-3 py-2.5 text-right font-mono-tech text-[11px] text-slate-700 whitespace-nowrap">
               {{ p.likes }} / {{ p.comments }} / {{ p.shares }}
             </td>
-            <td class="px-3 py-2.5 font-mono-tech text-[11px] text-slate-500 whitespace-nowrap">
-              {{ p.posted_at | fmt_local_dt }}
+            <td class="px-3 py-2.5 font-mono-tech text-[11px] whitespace-nowrap">
+              {% if p.posted_at %}
+                {% set post_dt = p.posted_at | fmt_local_dt %}
+                {% set post_parts = post_dt.split(' ') %}
+                <div title="Thời gian đăng bài (GMT+7): {{ post_dt }}">
+                  {% if post_parts | length == 2 %}
+                    <div class="font-semibold text-slate-800">{{ post_parts[1] }}</div>
+                    <div class="text-[10px] text-slate-500">{{ post_parts[0] }}</div>
+                  {% else %}
+                    <span class="font-medium text-slate-800">{{ post_dt }}</span>
+                  {% endif %}
+                </div>
+              {% else %}
+                <span class="text-slate-400">—</span>
+              {% endif %}
             </td>
             <td class="px-3 py-2.5 font-mono-tech text-[11px] whitespace-nowrap">
               {% if p.metrics_updated_at %}
-              <span class="text-emerald-700" title="Thời điểm cập nhật chỉ số gần nhất (GMT+7)">{{ p.metrics_updated_at | fmt_local_dt }}</span>
+                {% set upd_dt = p.metrics_updated_at | fmt_local_dt %}
+                {% set upd_parts = upd_dt.split(' ') %}
+                <div title="Thời điểm cập nhật chỉ số gần nhất (GMT+7): {{ upd_dt }}">
+                  {% if upd_parts | length == 2 %}
+                    <div class="font-medium text-emerald-700">{{ upd_parts[1] }}</div>
+                    <div class="text-[10px] text-slate-500">{{ upd_parts[0] }}</div>
+                  {% else %}
+                    <span class="text-emerald-700">{{ upd_dt }}</span>
+                  {% endif %}
+                </div>
               {% else %}
-              <span class="text-slate-400">Chưa quét</span>
+                <span class="text-slate-400">Chưa quét</span>
               {% endif %}
             </td>
             <td class="px-3 py-2.5 text-right whitespace-nowrap">
